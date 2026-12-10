@@ -6,12 +6,7 @@ import {
   Upload,
   Download,
   Search,
-  Layers,
-  MapPin,
-  Building2,
   FileSpreadsheet,
-  AlertTriangle,
-  CheckCircle2,
   X,
   BarChart3,
   Globe,
@@ -39,13 +34,11 @@ function projectAlbersUsa(lng, lat) {
   const phi1 = toRad(29.5);
   const phi2 = toRad(45.5);
 
-  // Alaska inset
   if (lat > 51 && lng < -128) {
     const x = 115 + (lng + 154) * 2.1;
     const y = 475 - (lat - 61) * 3.2;
     return [x, y];
   }
-  // Hawaii inset
   if (lat < 24 && lng < -150) {
     const x = 265 + (lng + 157.5) * 6.5;
     const y = 485 - (lat - 20.5) * 6.5;
@@ -157,8 +150,11 @@ function normalizeRow(raw) {
       raw.hazard_specialty_tag || "General Estate / Personal Property",
     fema_flood_zone: raw.fema_flood_zone || "Pending",
     sfha_high_risk: Boolean(raw.sfha_high_risk),
+    state_reg_board: raw.state_reg_board || "",
     state_reg_status: regStatus,
     state_license_num: licenseNum,
+    statutory_security: raw.statutory_security || "",
+    renewal_window: raw.renewal_window || "",
     hygiene: computeHygiene(raw.website, raw.source_url),
     corp_domain: extractCorpDomain(raw.email),
     est_premium: estimateAnnualPremium({
@@ -276,6 +272,7 @@ export default function AuctionExposureTerminal() {
 
   // Filters & View Controls
   const [activeTab, setActiveTab] = useState("spatial"); // "spatial" | "analytics" | "ledger"
+  const [showMap, setShowMap] = useState(true);
   const [mapMode, setMapMode] = useState("hexbin"); // "hexbin" | "pins"
   const [hexMetric, setHexMetric] = useState("count"); // "count" | "weighted"
   const [stateFilter, setStateFilter] = useState("ALL");
@@ -288,7 +285,6 @@ export default function AuctionExposureTerminal() {
 
   const fileInputRef = useRef(null);
 
-  // Fetch all rows from auctions.houses in batches of 1,000
   const loadFromSupabase = async () => {
     if (!supabase) {
       setErrorMsg("Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in .env");
@@ -343,7 +339,6 @@ export default function AuctionExposureTerminal() {
     reader.readAsText(file);
   };
 
-  // Unique Filter Options
   const availableStates = useMemo(() => {
     const counts = {};
     records.forEach((r) => {
@@ -357,7 +352,6 @@ export default function AuctionExposureTerminal() {
     return Array.from(set).sort();
   }, [records]);
 
-  // Filtered Slice
   const filtered = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return records.filter((r) => {
@@ -373,7 +367,6 @@ export default function AuctionExposureTerminal() {
     });
   }, [records, stateFilter, hazardFilter, statusFilter, hygieneFilter, searchQuery]);
 
-  // KPI & Actuarial Telemetry
   const metrics = useMemo(() => {
     const total = filtered.length;
     let totalPremium = 0;
@@ -413,7 +406,6 @@ export default function AuctionExposureTerminal() {
     };
   }, [filtered]);
 
-  // Hexbin Calculation
   const hexbins = useMemo(() => buildHexbins(filtered, 13), [filtered]);
   const maxHexValue = useMemo(() => {
     if (hexbins.length === 0) return 1;
@@ -423,7 +415,6 @@ export default function AuctionExposureTerminal() {
     );
   }, [hexbins, hexMetric]);
 
-  // Pareto State Concentration
   const stateBreakdown = useMemo(() => {
     const map = {};
     filtered.forEach((r) => {
@@ -445,7 +436,6 @@ export default function AuctionExposureTerminal() {
     });
   }, [filtered]);
 
-  // Hazard Mix Breakdown
   const hazardBreakdown = useMemo(() => {
     const map = {};
     filtered.forEach((r) => {
@@ -468,8 +458,11 @@ export default function AuctionExposureTerminal() {
       "zip",
       "buyer_premium_pct",
       "hazard_specialty_tag",
+      "state_reg_board",
       "state_reg_status",
       "state_license_num",
+      "statutory_security",
+      "renewal_window",
       "hygiene",
       "est_premium",
     ];
@@ -667,7 +660,7 @@ export default function AuctionExposureTerminal() {
             </button>
           </div>
 
-          {/* Filter Dropdowns */}
+          {/* Filter Dropdowns + Map Toggle */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2" />
@@ -727,6 +720,14 @@ export default function AuctionExposureTerminal() {
               <option value="Tier B: Independent Web">Tier B: Independent Web</option>
               <option value="Tier C: Paper / Directory Only">Tier C: Paper / Directory</option>
             </select>
+
+            <button
+              type="button"
+              onClick={() => setShowMap((v) => !v)}
+              className="px-2.5 py-1 rounded text-xs font-mono bg-[#090d16] hover:bg-slate-800 border border-slate-700 text-slate-200 transition"
+            >
+              {showMap ? "Hide Map" : "Show Map"}
+            </button>
           </div>
         </div>
       </section>
@@ -742,188 +743,189 @@ export default function AuctionExposureTerminal() {
           </div>
         ) : activeTab === "spatial" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Albers Equal-Area Map Canvas */}
-            <div className="lg:col-span-8 bg-[#0c111d] border border-slate-800 rounded p-4 flex flex-col">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
-                <div>
-                  <span className="text-xs font-mono uppercase tracking-wider text-slate-300">
-                    Albers Equal-Area Conic Projection (29.5°N / 45.5°N)
-                  </span>
-                  <p className="text-[11px] font-mono text-slate-500">
-                    Spatial accumulation & per-cell exposure concentration
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex bg-[#090d16] p-0.5 rounded border border-slate-800 text-[11px] font-mono">
-                    <button
-                      onClick={() => setMapMode("hexbin")}
-                      className={`px-2.5 py-1 rounded ${
-                        mapMode === "hexbin"
-                          ? "bg-slate-800 text-amber-300"
-                          : "text-slate-400"
-                      }`}
-                    >
-                      Hexbin CAT Grid
-                    </button>
-                    <button
-                      onClick={() => setMapMode("pins")}
-                      className={`px-2.5 py-1 rounded ${
-                        mapMode === "pins"
-                          ? "bg-slate-800 text-amber-300"
-                          : "text-slate-400"
-                      }`}
-                    >
-                      Entity Pins
-                    </button>
+            {showMap && (
+              <div className="lg:col-span-8 bg-[#0c111d] border border-slate-800 rounded p-4 flex flex-col">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+                  <div>
+                    <span className="text-xs font-mono uppercase tracking-wider text-slate-300">
+                      Albers Equal-Area Conic Projection (29.5°N / 45.5°N)
+                    </span>
+                    <p className="text-[11px] font-mono text-slate-500">
+                      Spatial accumulation & per-cell exposure concentration
+                    </p>
                   </div>
 
-                  {mapMode === "hexbin" && (
-                    <select
-                      value={hexMetric}
-                      onChange={(e) => setHexMetric(e.target.value)}
-                      className="bg-[#090d16] border border-slate-800 rounded px-2 py-1 text-[11px] font-mono text-slate-300"
-                    >
-                      <option value="count">Metric: Account Density</option>
-                      <option value="weighted">Metric: BP-Weighted Severity</option>
-                    </select>
-                  )}
-                </div>
-              </div>
-
-              <div className="relative flex-1 min-h-[470px] flex items-center justify-center bg-[#080b12] rounded mt-3 border border-slate-800/60 overflow-hidden">
-                <svg viewBox="60 40 840 480" className="w-full h-full max-h-[500px]">
-                  {/* Subtle Lat/Lng Graticule */}
-                  {[120, 200, 280, 360, 440].map((y) => (
-                    <line
-                      key={`h-${y}`}
-                      x1="60"
-                      y1={y}
-                      x2="900"
-                      y2={y}
-                      stroke="#141c2e"
-                      strokeWidth="0.7"
-                      strokeDasharray="3 3"
-                    />
-                  ))}
-                  {[180, 320, 460, 600, 740].map((x) => (
-                    <line
-                      key={`v-${x}`}
-                      x1={x}
-                      y1="40"
-                      x2={x}
-                      y2="520"
-                      stroke="#141c2e"
-                      strokeWidth="0.7"
-                      strokeDasharray="3 3"
-                    />
-                  ))}
-
-                  {mapMode === "hexbin"
-                    ? hexbins.map((h) => {
-                        const val =
-                          hexMetric === "count" ? h.count : h.weightedExposure;
-                        const ratio = Math.min(val / maxHexValue, 1);
-                        // Muted amber-to-crimson institutional ramp
-                        const fill =
-                          ratio > 0.65
-                            ? "rgba(225, 29, 72, 0.78)"
-                            : ratio > 0.35
-                            ? "rgba(217, 119, 6, 0.72)"
-                            : ratio > 0.15
-                            ? "rgba(180, 83, 9, 0.55)"
-                            : "rgba(56, 189, 248, 0.32)";
-                        return (
-                          <polygon
-                            key={h.key}
-                            points={hexPoints(h.cx, h.cy, 12.2)}
-                            fill={fill}
-                            stroke="#090d16"
-                            strokeWidth="1"
-                            className="cursor-pointer transition-opacity hover:opacity-100"
-                            onMouseEnter={() => setHoveredHex(h)}
-                            onMouseLeave={() => setHoveredHex(null)}
-                            onClick={() => {
-                              if (h.sampleState) setStateFilter(h.sampleState);
-                            }}
-                          />
-                        );
-                      })
-                    : filtered.slice(0, 2000).map((r) => {
-                        const pt = projectAlbersUsa(r.lng, r.lat);
-                        if (!pt) return null;
-                        const isSelected = selectedHouse?.az_id === r.az_id;
-                        const color =
-                          r.state_reg_status === "Active"
-                            ? "#38bdf8"
-                            : r.state_reg_status === "Lapsed"
-                            ? "#f43f5e"
-                            : "#f59e0b";
-                        return (
-                          <circle
-                            key={r.az_id}
-                            cx={pt[0]}
-                            cy={pt[1]}
-                            r={isSelected ? 5 : 2.3}
-                            fill={color}
-                            fillOpacity={isSelected ? 1 : 0.75}
-                            stroke={isSelected ? "#ffffff" : "none"}
-                            strokeWidth={isSelected ? 1.5 : 0}
-                            className="cursor-pointer"
-                            onClick={() => setSelectedHouse(r)}
-                          />
-                        );
-                      })}
-                </svg>
-
-                {/* Hover Telemetry Box */}
-                {hoveredHex && mapMode === "hexbin" && (
-                  <div className="absolute bottom-3 left-3 bg-[#0c111d]/95 border border-slate-700 rounded px-3 py-2 text-xs font-mono shadow-lg">
-                    <div className="text-amber-400 font-semibold">
-                      CLUSTER ({hoveredHex.sampleState}) — {hoveredHex.count} Houses
+                  <div className="flex items-center gap-2">
+                    <div className="flex bg-[#090d16] p-0.5 rounded border border-slate-800 text-[11px] font-mono">
+                      <button
+                        onClick={() => setMapMode("hexbin")}
+                        className={`px-2.5 py-1 rounded ${
+                          mapMode === "hexbin"
+                            ? "bg-slate-800 text-amber-300"
+                            : "text-slate-400"
+                        }`}
+                      >
+                        Hexbin CAT Grid
+                      </button>
+                      <button
+                        onClick={() => setMapMode("pins")}
+                        className={`px-2.5 py-1 rounded ${
+                          mapMode === "pins"
+                            ? "bg-slate-800 text-amber-300"
+                            : "text-slate-400"
+                        }`}
+                      >
+                        Entity Pins
+                      </button>
                     </div>
-                    <div className="text-slate-300 mt-0.5">
-                      Est. Cell Premium: ${(hoveredHex.premiumTotal / 1000).toFixed(1)}k
-                    </div>
-                    <div className="text-slate-400 text-[11px]">
-                      Anchor: {hoveredHex.topHouse} (Click to filter state)
-                    </div>
+
+                    {mapMode === "hexbin" && (
+                      <select
+                        value={hexMetric}
+                        onChange={(e) => setHexMetric(e.target.value)}
+                        className="bg-[#090d16] border border-slate-800 rounded px-2 py-1 text-[11px] font-mono text-slate-300"
+                      >
+                        <option value="count">Metric: Account Density</option>
+                        <option value="weighted">Metric: BP-Weighted Severity</option>
+                      </select>
+                    )}
                   </div>
-                )}
+                </div>
 
-                {/* Legend */}
-                <div className="absolute bottom-3 right-3 bg-[#0c111d]/90 border border-slate-800 rounded px-3 py-1.5 text-[10px] font-mono text-slate-400 flex items-center gap-3">
-                  {mapMode === "hexbin" ? (
-                    <>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-xs bg-sky-400/40 inline-block" /> Low
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-xs bg-amber-600/80 inline-block" /> Moderate
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-xs bg-rose-600/85 inline-block" /> Peak CAT Pocket
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-sky-400 inline-block" /> Verified Active
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" /> Lapsed
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" /> Unswept
-                      </span>
-                    </>
+                <div className="relative flex-1 min-h-[470px] flex items-center justify-center bg-[#080b12] rounded mt-3 border border-slate-800/60 overflow-hidden">
+                  <svg viewBox="60 40 840 480" className="w-full h-full max-h-[500px]">
+                    {[120, 200, 280, 360, 440].map((y) => (
+                      <line
+                        key={`h-${y}`}
+                        x1="60"
+                        y1={y}
+                        x2="900"
+                        y2={y}
+                        stroke="#141c2e"
+                        strokeWidth="0.7"
+                        strokeDasharray="3 3"
+                      />
+                    ))}
+                    {[180, 320, 460, 600, 740].map((x) => (
+                      <line
+                        key={`v-${x}`}
+                        x1={x}
+                        y1="40"
+                        x2={x}
+                        y2="520"
+                        stroke="#141c2e"
+                        strokeWidth="0.7"
+                        strokeDasharray="3 3"
+                      />
+                    ))}
+
+                    {mapMode === "hexbin"
+                      ? hexbins.map((h) => {
+                          const val =
+                            hexMetric === "count" ? h.count : h.weightedExposure;
+                          const ratio = Math.min(val / maxHexValue, 1);
+                          const fill =
+                            ratio > 0.65
+                              ? "rgba(225, 29, 72, 0.78)"
+                              : ratio > 0.35
+                              ? "rgba(217, 119, 6, 0.72)"
+                              : ratio > 0.15
+                              ? "rgba(180, 83, 9, 0.55)"
+                              : "rgba(56, 189, 248, 0.32)";
+                          return (
+                            <polygon
+                              key={h.key}
+                              points={hexPoints(h.cx, h.cy, 12.2)}
+                              fill={fill}
+                              stroke="#090d16"
+                              strokeWidth="1"
+                              className="cursor-pointer transition-opacity hover:opacity-100"
+                              onMouseEnter={() => setHoveredHex(h)}
+                              onMouseLeave={() => setHoveredHex(null)}
+                              onClick={() => {
+                                if (h.sampleState) setStateFilter(h.sampleState);
+                              }}
+                            />
+                          );
+                        })
+                      : filtered.slice(0, 2000).map((r) => {
+                          const pt = projectAlbersUsa(r.lng, r.lat);
+                          if (!pt) return null;
+                          const isSelected = selectedHouse?.az_id === r.az_id;
+                          const color =
+                            r.state_reg_status === "Active"
+                              ? "#38bdf8"
+                              : r.state_reg_status === "Lapsed"
+                              ? "#f43f5e"
+                              : "#f59e0b";
+                          return (
+                            <circle
+                              key={r.az_id}
+                              cx={pt[0]}
+                              cy={pt[1]}
+                              r={isSelected ? 5 : 2.3}
+                              fill={color}
+                              fillOpacity={isSelected ? 1 : 0.75}
+                              stroke={isSelected ? "#ffffff" : "none"}
+                              strokeWidth={isSelected ? 1.5 : 0}
+                              className="cursor-pointer"
+                              onClick={() => setSelectedHouse(r)}
+                            />
+                          );
+                        })}
+                  </svg>
+
+                  {hoveredHex && mapMode === "hexbin" && (
+                    <div className="absolute bottom-3 left-3 bg-[#0c111d]/95 border border-slate-700 rounded px-3 py-2 text-xs font-mono shadow-lg">
+                      <div className="text-amber-400 font-semibold">
+                        CLUSTER ({hoveredHex.sampleState}) — {hoveredHex.count} Houses
+                      </div>
+                      <div className="text-slate-300 mt-0.5">
+                        Est. Cell Premium: ${(hoveredHex.premiumTotal / 1000).toFixed(1)}k
+                      </div>
+                      <div className="text-slate-400 text-[11px]">
+                        Anchor: {hoveredHex.topHouse} (Click to filter state)
+                      </div>
+                    </div>
                   )}
+
+                  <div className="absolute bottom-3 right-3 bg-[#0c111d]/90 border border-slate-800 rounded px-3 py-1.5 text-[10px] font-mono text-slate-400 flex items-center gap-3">
+                    {mapMode === "hexbin" ? (
+                      <>
+                        <span className="flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-sky-400/40 inline-block" /> Low
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-amber-600/80 inline-block" /> Moderate
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-rose-600/85 inline-block" /> Peak CAT Pocket
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-sky-400 inline-block" /> Verified Active
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" /> Lapsed
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" /> Unswept
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Right Panel: Selected Entity Dossier or Top Queue */}
-            <div className="lg:col-span-4 bg-[#0c111d] border border-slate-800 rounded p-4 flex flex-col justify-between">
+            <div
+              className={`${
+                showMap ? "lg:col-span-4" : "lg:col-span-12"
+              } bg-[#0c111d] border border-slate-800 rounded p-4 flex flex-col justify-between`}
+            >
               {selectedHouse ? (
                 <div>
                   <div className="flex items-start justify-between pb-3 border-b border-slate-800">
@@ -965,20 +967,20 @@ export default function AuctionExposureTerminal() {
                     </div>
 
                     <div className="bg-[#090d16] border border-slate-800 rounded p-2.5 space-y-1.5">
-                      <div className="flex justify-between">
+                      <div className="flex justify-between gap-2">
                         <span className="text-slate-500">Exposure Class:</span>
-                        <span className="text-slate-200">{selectedHouse.hazard_specialty_tag}</span>
+                        <span className="text-slate-200 text-right">{selectedHouse.hazard_specialty_tag}</span>
                       </div>
-                      <div className="flex justify-between">
+                      <div className="flex justify-between gap-2">
                         <span className="text-slate-500">Regulatory Status:</span>
                         <span
-                          className={
+                          className={`text-right ${
                             selectedHouse.state_reg_status === "Active"
                               ? "text-sky-400"
                               : selectedHouse.state_reg_status === "Lapsed"
                               ? "text-rose-400"
                               : "text-amber-400"
-                          }
+                          }`}
                         >
                           {selectedHouse.state_reg_status}
                           {selectedHouse.state_license_num
@@ -986,9 +988,26 @@ export default function AuctionExposureTerminal() {
                             : ""}
                         </span>
                       </div>
-                      <div className="flex justify-between">
+                      {selectedHouse.state_reg_board && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">Board:</span>
+                          <span className="text-slate-300 text-right">{selectedHouse.state_reg_board}</span>
+                        </div>
+                      )}
+                      {selectedHouse.renewal_window && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">Renewal / Status:</span>
+                          <span className="text-slate-300 text-right">{selectedHouse.renewal_window}</span>
+                        </div>
+                      )}
+                      {selectedHouse.statutory_security && (
+                        <div className="pt-1 border-t border-slate-800/80 text-[11px] text-slate-300 leading-snug">
+                          {selectedHouse.statutory_security}
+                        </div>
+                      )}
+                      <div className="flex justify-between gap-2">
                         <span className="text-slate-500">Digital Hygiene:</span>
-                        <span className="text-slate-200">{selectedHouse.hygiene}</span>
+                        <span className="text-slate-200 text-right">{selectedHouse.hygiene}</span>
                       </div>
                     </div>
 
@@ -1066,9 +1085,7 @@ export default function AuctionExposureTerminal() {
             </div>
           </div>
         ) : activeTab === "analytics" ? (
-          /* Portfolio Stress-Test & Concentration View */
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* State Pareto Concentration */}
             <div className="bg-[#0c111d] border border-slate-800 rounded p-4">
               <h3 className="text-xs font-mono uppercase tracking-wider text-slate-300 pb-2.5 border-b border-slate-800">
                 Geographic Concentration (Top 12 States)
@@ -1100,7 +1117,6 @@ export default function AuctionExposureTerminal() {
               </div>
             </div>
 
-            {/* Coverage & Hazard Mix */}
             <div className="bg-[#0c111d] border border-slate-800 rounded p-4">
               <h3 className="text-xs font-mono uppercase tracking-wider text-slate-300 pb-2.5 border-b border-slate-800">
                 Hazard Specialty & Coverage Mix
@@ -1126,7 +1142,6 @@ export default function AuctionExposureTerminal() {
               </div>
             </div>
 
-            {/* Multi-Branch Corporate Rollups */}
             <div className="bg-[#0c111d] border border-slate-800 rounded p-4">
               <h3 className="text-xs font-mono uppercase tracking-wider text-slate-300 pb-2.5 border-b border-slate-800">
                 Multi-Branch / Shared Domain Clusters
@@ -1156,7 +1171,6 @@ export default function AuctionExposureTerminal() {
             </div>
           </div>
         ) : (
-          /* Full Tabular Underwriting Ledger */
           <div className="bg-[#0c111d] border border-slate-800 rounded overflow-hidden">
             <div className="overflow-x-auto max-h-[600px]">
               <table className="w-full text-left border-collapse text-xs font-mono">
