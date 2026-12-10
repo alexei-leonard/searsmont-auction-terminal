@@ -201,7 +201,7 @@
       </div>
     </a>
     <div class="nav-actions">
-      <span class="live-chip">5 LIVE BOARDS · NC · TX · FL · VA · OH</span>
+      <span class="live-chip">7 LIVE BOARDS · NC · TX · FL · VA · OH · IL · AL</span>
       <button type="button" class="btn" id="lockToggleBtn" title="Preview how public visitors see locked records">Preview Locked</button>
       <button type="button" class="btn btn-tan-outline" id="exportCsvBtn">↓ Export CSV</button>
       <a href="mailto:desk@searsmontrisk.com?subject=Searsmont%20Risk%20Co.%20%E2%80%94%20Auction%20Index%20Access" class="btn btn-primary">Request Access</a>
@@ -264,6 +264,8 @@
         <button type="button" class="map-btn" data-zoom="VA">VA</button>
         <button type="button" class="map-btn" data-zoom="FL">FL</button>
         <button type="button" class="map-btn" data-zoom="TX">TX</button>
+        <button type="button" class="map-btn" data-zoom="IL">IL</button>
+        <button type="button" class="map-btn" data-zoom="AL">AL</button>
         <button type="button" class="map-btn" id="mapToggleBtn">Hide Map</button>
       </div>
     </div>
@@ -288,7 +290,7 @@
       <select id="stateFilter" title="Filter by State"><option value="ALL">State: All (50)</option></select>
       <select id="statusFilter" title="Filter by Statutory Status">
         <option value="ALL">Status: All Statutory</option>
-        <option value="LIVE_BOARDS">Live 5 Boards Only (NC/TX/FL/VA/OH)</option>
+        <option value="LIVE_BOARDS">Live 7 Boards Only (NC/TX/FL/VA/OH/IL/AL)</option>
         <option value="VERIFIED">Verified Matched (Active + Lapsed)</option>
         <option value="ACTIVE">Active Licensed</option>
         <option value="LAPSED">Lapsed / Expired (Compliance Wedge)</option>
@@ -380,36 +382,41 @@
   ENV_URL = (ENV_URL || localStorage.getItem("sr_auc_url") || "").trim();
   ENV_KEY = (ENV_KEY || localStorage.getItem("sr_auc_key") || "").trim();
 
-  const LIVE_BOARD_STATES = new Set(["NC", "TX", "FL", "VA", "OH"]);
-  const QUEUED_BOARD_STATES = new Set(["AL","AR","CA","GA","IL","IN","KY","LA","ME","MA","MS","NH","ND","PA","SC","TN","VT","WA","WV","WI"]);
-  const LOCAL_ONLY_STATES = new Set(["MN","MO","NE","SD","UT","WY"]);
+  const LIVE_BOARD_STATES = new Set(["NC", "TX", "FL", "VA", "OH", "IL", "AL"]);
+const QUEUED_BOARD_STATES = new Set(["AR","CA","GA","IN","KY","LA","ME","MA","MS","NH","ND","PA","SC","TN","VT","WA","WV","WI"]);
+const LOCAL_ONLY_STATES = new Set(["MN","MO","NE","SD","UT","WY"]);
 
-  const BOARD_NOTES = {
-    NC: { board: "NCALB", sec: "NCALB Recovery Fund + Trust Acct" },
-    TX: { board: "TX TDLR", sec: "TX Recovery Fund ($100K/sale) + Trust Acct" },
-    FL: { board: "FL DBPR", sec: "FL Recovery Fund ($100K) + Escrow" },
-    VA: { board: "VA DPOR", sec: "VA $10K Surety Bond (2-yr) + Escrow" },
-    OH: { board: "OH ODA", sec: "OH $25K Surety Bond (3-yr) / Recovery Fund" },
-    WA: { board: "WA DOL (Queued)", sec: "WA $5K–$25K Tiered Bond" },
-    CA: { board: "CA SOS Bond (Queued)", sec: "CA $20K Surety Bond (2-yr)" },
-    PA: { board: "PA Board (Queued)", sec: "PA $5K Surety Bond" },
-    WV: { board: "WV Dept Ag (Queued)", sec: "WV $25K Surety Bond" },
-    AL: { board: "AL Board (Queued)", sec: "AL $10K Surety Bond" },
-    LA: { board: "LA Board (Queued)", sec: "LA $10K Surety Bond" },
-    ME: { board: "ME Board (Queued)", sec: "ME $10K Surety Bond" },
-    MA: { board: "MA State (Queued)", sec: "MA $10K Surety Bond" },
-    MS: { board: "MS Comm (Queued)", sec: "MS $10K Surety Bond" }
-  };
+const BOARD_NOTES = {
+  NC: { board: "NCALB", sec: "NCALB Recovery Fund + Trust Acct" },
+  TX: { board: "TX TDLR", sec: "TX Recovery Fund ($100K/sale) + Trust Acct" },
+  FL: { board: "FL DBPR", sec: "FL Recovery Fund ($100K) + Escrow" },
+  VA: { board: "VA DPOR", sec: "VA $10K Surety Bond (2-yr) + Escrow" },
+  OH: { board: "OH ODA", sec: "OH $25K Surety Bond (3-yr) / Recovery Fund" },
+  IL: { board: "IL IDFPR", sec: "IL Escrow Acct Req (No Bond/Fund · 225 ILCS 407)" },
+  AL: { board: "AL Board", sec: "AL Statutory Bond / Trust Req (Ala. Code § 34-4)" },
+  WA: { board: "WA DOL (Queued)", sec: "WA $5K–$25K Tiered Bond" },
+  CA: { board: "CA SOS Bond (Queued)", sec: "CA $20K Surety Bond (2-yr)" },
+  PA: { board: "PA Board (Queued)", sec: "PA $5K Surety Bond" },
+  WV: { board: "WV Dept Ag (Queued)", sec: "WV $25K Surety Bond" },
+  IN: { board: "IN Board (Queued)", sec: "IN Statutory Bond / Fund" },
+  KY: { board: "KY Board (Queued)", sec: "KY Statutory Bond / Fund" },
+  LA: { board: "LA Board (Queued)", sec: "LA $10K Surety Bond" },
+  ME: { board: "ME Board (Queued)", sec: "ME $10K Surety Bond" },
+  MA: { board: "MA State (Queued)", sec: "MA $10K Surety Bond" },
+  MS: { board: "MS Comm (Queued)", sec: "MS $10K Surety Bond" }
+};
 
-  const ZOOM_PRESETS = {
-    US: { center: [38.5, -96.0], zoom: 4 },
-    LIVE5: { center: [34.8, -86.5], zoom: 5 },
-    OH: { center: [40.3, -82.8], zoom: 7 },
-    NC: { center: [35.5, -79.4], zoom: 7 },
-    VA: { center: [37.5, -79.0], zoom: 7 },
-    FL: { center: [28.0, -82.0], zoom: 6 },
-    TX: { center: [31.2, -99.3], zoom: 6 }
-  };
+const ZOOM_PRESETS = {
+  US: { center: [38.5, -96.0], zoom: 4 },
+  LIVE5: { center: [35.2, -87.0], zoom: 5 },
+  OH: { center: [40.3, -82.8], zoom: 7 },
+  NC: { center: [35.5, -79.4], zoom: 7 },
+  VA: { center: [37.5, -79.0], zoom: 7 },
+  FL: { center: [28.0, -82.0], zoom: 6 },
+  TX: { center: [31.2, -99.3], zoom: 6 },
+  IL: { center: [40.0, -89.2], zoom: 7 },
+  AL: { center: [32.7, -86.8], zoom: 7 }
+};
 
   const state = {
     allRows: [], filtered: [], page: 1, pageSize: 25,
