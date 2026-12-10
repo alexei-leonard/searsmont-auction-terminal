@@ -137,7 +137,7 @@
   .tp-green { background: var(--tp-green-bg); color: var(--tp-green); border: 1px solid var(--tp-green-bd); font-weight: 600; }
   .tp-blue { background: var(--tp-blue-bg); color: var(--tp-blue); border: 1px solid var(--tp-blue-bd); }
   .tp-purple { background: var(--tp-purple-bg); color: var(--tp-purple); border: 1px solid var(--tp-purple-bd); }
-  .tp-amber { background: var(--tp-amber-bg); color: var(--tp-amber); border: 1px solid var(--tp-amber-bd); }
+  .tp-amber { background: var(--tp-amber-bg); color: var(--tp-amber); border: 1px solid var(--tp-amber-bd); font-weight: 600; }
   .tp-slate { background: var(--tp-slate-bg); color: var(--tp-slate); border: 1px solid var(--tp-slate-bd); }
 
   .xd-cell { display: inline-flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
@@ -301,6 +301,7 @@
       </select>
     </div>
     <div class="pill-row">
+      <button type="button" class="filter-pill" id="pillMulti">Multi-Trigger (2+)</button>
       <button type="button" class="filter-pill" id="pillLive5">Live Boards</button>
       <button type="button" class="filter-pill" id="pillLapsed">Lapsed Licenses Only</button>
       <button type="button" class="filter-pill" id="pillFfl">ATF FFL Holder</button>
@@ -398,7 +399,7 @@
   const state = {
     allRows: [], filtered: [], page: 1, pageSize: 25,
     selectedId: null, previewLocked: false, mapOpen: true,
-    flags: { live5: false, lapsed: false, ffl: false, flood: false, email: false, bp: false }
+    flags: { multi: false, live5: false, lapsed: false, ffl: false, flood: false, email: false, bp: false }
   };
 
   let sb = null, map = null, markerLayer = null, canvasRenderer = null, searchTimer = null;
@@ -426,10 +427,23 @@
     return isNaN(ms) ? null : Math.ceil((ms - Date.now()) / 86400000);
   };
   const normUrl = u => { const s = String(u || "").trim(); return !s ? "" : (/^https?:\/\//i.test(s) ? s : `https://${s}`); };
+  const formatPhone = raw => {
+    const cleaned = String(raw ?? "").replace(/\.0$/, "").trim();
+    if (!cleaned) return "";
+    const digits = cleaned.replace(/\D/g, "");
+    if (digits.length === 11 && digits.startsWith("1")) {
+      return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+    }
+    if (digits.length === 10) {
+      return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+    }
+    return cleaned;
+  };
 
   function classifyRow(r) {
     r.zip = String(r.zip ?? "").replace(/\.0$/, "");
     r.state_license_num = String(r.state_license_num ?? "").replace(/\.0$/, "");
+    r.phone = formatPhone(r.phone);
     const st = (r.state || "").trim().toUpperCase();
     const statUp = (r.state_reg_status || "").trim().toUpperCase();
     const hasLic = Boolean((r.state_license_num || "").trim());
@@ -451,20 +465,29 @@
     const security = (r.statutory_security || "").trim() || (BOARD_NOTES[st]?.sec || (QUEUED_BOARD_STATES.has(st) ? "State Statutory Bond/Fund" : "—"));
     const expDate = r.license_exp_date ? String(r.license_exp_date).slice(0, 10) : null;
     const bp = Number(r.buyer_premium_pct || 0);
+    const isFirm = Boolean((r.license_type || "").toUpperCase().match(/FIRM|BUSINESS|AB|ACPA/));
+
+    const triggers = [];
+    if (cat === "LAPSED") triggers.push("Lapsed License");
+    if (r.atf_ffl_match) triggers.push("ATF FFL Holder");
+    if (r.sfha_high_risk) triggers.push("SFHA Flood Zone");
+    if (bp >= 15) triggers.push(`High BP (${bp.toFixed(1)}%)`);
+    if (isFirm) triggers.push("Firm / Corporate License");
 
     let prem = 8500;
     if (bp >= 18) prem += 4500; else if (bp >= 12) prem += 2500;
     if (r.sfha_high_risk) prem += 3200;
     if (r.atf_ffl_match) prem += 4000;
     if (cat === "LAPSED") prem += 2000;
-    if ((r.license_type || "").toUpperCase().match(/FIRM|BUSINESS|AB|ACPA/)) prem += 3000;
+    if (isFirm) prem += 3000;
 
     r._id = String(r.az_id || `${r.name}-${st}`);
     r._state = st; r._cat = cat; r._statusLabel = lbl; r._priority = prio;
     r._board = board; r._security = security; r._expDate = expDate; r._days = daysUntil(expDate);
-    r._bp = bp > 0 ? bp : null; r._prem = prem;
+    r._bp = bp > 0 ? bp : null; r._prem = prem; r._isFirm = isFirm;
+    r._triggers = triggers; r._triggerCount = triggers.length;
     r._hasCoord = Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng)) && Number(r.lat) > 18 && Number(r.lat) < 72 && Number(r.lng) > -180 && Number(r.lng) < -60;
-    r._search = [r.az_id, r.name, r.city, st, r.zip, r.email, r.phone, r.state_license_num, r.atf_ffl_num, r.atf_ffl_type, board, r.license_type, r.hazard_specialty_tag, lbl].filter(Boolean).join(" ").toLowerCase();
+    r._search = [r.az_id, r.name, r.city, st, r.zip, r.email, r.phone, r.state_license_num, r.atf_ffl_num, r.atf_ffl_type, board, r.license_type, r.hazard_specialty_tag, lbl, ...triggers].filter(Boolean).join(" ").toLowerCase();
     return r;
   }
 
@@ -582,6 +605,7 @@
     for (let i = 0; i < state.allRows.length; i++) {
       const r = state.allRows[i];
       if (stFilter !== "ALL" && r._state !== stFilter) continue;
+      if (state.flags.multi && r._triggerCount < 2) continue;
       if (state.flags.live5 && !LIVE_BOARD_STATES.has(r._state)) continue;
       if (state.flags.lapsed && r._cat !== "LAPSED") continue;
       if (state.flags.ffl && !r.atf_ffl_match) continue;
@@ -610,7 +634,7 @@
     }
 
     if (sortBy === "PRIORITY") {
-      out.sort((a, b) => (a._priority !== b._priority) ? a._priority - b._priority : ((a._days ?? 999999) - (b._days ?? 999999)) || ((b._bp || 0) - (a._bp || 0)));
+      out.sort((a, b) => (b._triggerCount !== a._triggerCount && (b._triggerCount >= 2 || a._triggerCount >= 2)) ? b._triggerCount - a._triggerCount : (a._priority !== b._priority) ? a._priority - b._priority : ((a._days ?? 999999) - (b._days ?? 999999)) || ((b._bp || 0) - (a._bp || 0)));
     } else if (sortBy === "XDATE") {
       out.sort((a, b) => (a._days ?? 999999) - (b._days ?? 999999));
     } else if (sortBy === "BP") {
@@ -662,11 +686,12 @@
 
   function triggersHtml(r) {
     const out = [];
+    if (r._triggerCount >= 2) out.push(`<span class="tp tp-amber">MULTI-TRIGGER (${r._triggerCount})</span>`);
     if (r._cat === "LAPSED") out.push(`<span class="tp tp-red">COMPLIANCE GAP</span>`);
     if (r.atf_ffl_match) out.push(`<span class="tp tp-red">ATF FFL · ${escHtml((r.atf_ffl_type || "FFL").slice(0, 14))}</span>`);
     if (r.sfha_high_risk) out.push(`<span class="tp tp-red">SFHA FLOOD${r.fema_flood_zone ? " · " + escHtml(r.fema_flood_zone) : ""}</span>`);
     if (r.email && r.email.trim()) out.push(`<span class="tp tp-purple">DIRECT EMAIL</span>`);
-    if ((r.license_type || "").toUpperCase().match(/FIRM|BUSINESS|AB|ACPA/)) out.push(`<span class="tp tp-blue">FIRM LICENSE</span>`);
+    if (r._isFirm) out.push(`<span class="tp tp-blue">FIRM LICENSE</span>`);
     if (r.hazard_specialty_tag && !/general estate/i.test(r.hazard_specialty_tag)) out.push(`<span class="tp tp-amber">${escHtml(r.hazard_specialty_tag.slice(0, 26))}</span>`);
     return out.length ? out.join("") : `<span style="color:var(--ink-dim); font-size:11px;">Standard Bailee</span>`;
   }
@@ -760,8 +785,9 @@
     const locked = state.previewLocked;
     const addr = [r.address, r.city, r._state, r.zip].filter(Boolean).join(", ") || "—";
     const web = normUrl(r.website);
+    const telHref = r.phone ? r.phone.replace(/\D/g, "") : "";
 
-    $("drEyebrow").textContent = `${r._board} · ${r._statusLabel.toUpperCase()}`;
+    $("drEyebrow").textContent = `${r._board} · ${r._statusLabel.toUpperCase()}${r._triggerCount >= 2 ? ` · ${r._triggerCount} RISK TRIGGERS` : ""}`;
     $("drTitle").textContent = locked ? `Locked House · AUC-${r._id.replace(/\.0$/, "")}` : (r.name || "—");
     $("drSub").textContent = `${r.city || "—"}, ${r._state} ${r.zip || ""} · Est. Premium ${fmtCompact(r._prem)}/yr`;
 
@@ -785,6 +811,7 @@
           <div><div class="dr-k">Exposure Class</div><div class="dr-v">${escHtml(r.hazard_specialty_tag || "General Estate / Personal Property")}</div></div>
           <div><div class="dr-k">FEMA Flood Zone</div><div class="dr-v" style="color:${r.sfha_high_risk ? "var(--rose)" : "var(--ink)"};">${escHtml(r.fema_flood_zone || "Unflagged")}${r.sfha_high_risk ? " (SFHA High Risk)" : ""}</div></div>
           <div><div class="dr-k">ATF Federal Firearms</div><div class="dr-v mono" style="color:${r.atf_ffl_match ? "var(--rose)" : "var(--ink)"};">${r.atf_ffl_match ? `${escHtml(r.atf_ffl_type || "FFL")} (#${escHtml(r.atf_ffl_num || "—")})` : "Unflagged"}</div></div>
+          <div><div class="dr-k">Active Risk Flags</div><div class="dr-v" style="color:${r._triggerCount >= 2 ? "var(--tan)" : "var(--ink)"};">${r._triggers.length ? escHtml(r._triggers.join(" + ")) : "Standard Bailee"}</div></div>
           <div><div class="dr-k">Est. Annual Comm (12%)</div><div class="dr-v mono" style="color:var(--tan);">${fmtCompact(r._prem * 0.12)}</div></div>
         </div>
       </div>
@@ -800,7 +827,7 @@
           ? `<div style="font-size:12px; color:var(--ink-muted);">🔒 Contact details locked in Public Preview. Toggle <strong>Preview Locked</strong> off to inspect.</div>`
           : `<div class="dr-kv">
               <div><div class="dr-k">Direct Email</div><div class="dr-v mono" style="font-size:11.5px;">${r.email ? `<a href="mailto:${escHtml(r.email)}">${escHtml(r.email)}</a>` : "—"}</div></div>
-              <div><div class="dr-k">Phone</div><div class="dr-v mono">${r.phone ? `<a href="tel:${escHtml(r.phone)}">${escHtml(r.phone)}</a>` : "—"}</div></div>
+              <div><div class="dr-k">Phone</div><div class="dr-v mono">${r.phone ? `<a href="tel:${escHtml(telHref)}">${escHtml(r.phone)}</a>` : "—"}</div></div>
               <div style="grid-column:1 / -1;"><div class="dr-k">Website</div><div class="dr-v mono" style="font-size:11.5px;">${web ? `<a href="${escHtml(web)}" target="_blank" rel="noopener">${escHtml(r.website)}</a>` : "—"}</div></div>
               <div style="grid-column:1 / -1;"><div class="dr-k">Street Address</div><div class="dr-v">${escHtml(addr)}</div></div>
             </div>`}
@@ -837,6 +864,7 @@
           kv("Buyer's Premium", r._bp ? `${r._bp.toFixed(1)}%` : "Unpublished"),
           kv("FEMA Flood Zone", r.sfha_high_risk ? `${r.fema_flood_zone || "SFHA"} (High Risk)` : (r.fema_flood_zone || "Unflagged"), r.sfha_high_risk ? "#8B3A3A" : "#141D2E"),
           kv("ATF Federal Firearms", r.atf_ffl_match ? `${r.atf_ffl_type || "FFL"} (#${r.atf_ffl_num || "—"})` : "Unflagged", r.atf_ffl_match ? "#8B3A3A" : "#141D2E"),
+          kv("Active Risk Triggers", r._triggers.length ? r._triggers.join(" + ") : "Standard Bailee", r._triggerCount >= 2 ? "#8C6229" : "#141D2E"),
           kv("Direct Email / Phone", `${r.email || "—"}  |  ${r.phone || "—"}`),
           kv("Website", r.website || "—"),
           kv("Address", addr)
@@ -871,6 +899,7 @@
       applyFilters(true);
     });
   };
+  bindPill("pillMulti", "multi");
   bindPill("pillLive5", "live5");
   bindPill("pillLapsed", "lapsed", true);
   bindPill("pillFfl", "ffl", true);
