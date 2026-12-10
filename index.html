@@ -1,12 +1,983 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Searsmont Risk — U.S. Auction Exposure Terminal</title>
-  </head>
-  <body class="bg-[#090d16]">
-    <div id="root"></div>
-    <script type="module" src="/main.tsx"></script>
-  </body>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Searsmont Risk Co. — U.S. Auction House Risk Index</title>
+<meta name="description" content="National commercial auction house licensing, statutory bond, renewal timing, and bailee exposure index." />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/vfs_fonts.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root {
+    --bg: #141D2E; --bg-elevated: #1B263B; --bg-card: #22304A;
+    --tan: #D5B893; --tan-hover: #E5C9A3; --oxblood: #7A2329;
+    --rose: #E8836B; --green: #34D399;
+    --ink: #F1F5F9; --ink-muted: #94A3B8; --ink-dim: #617891;
+    --border: rgba(97, 120, 145, 0.28); --border-strong: rgba(97, 120, 145, 0.45);
+    --tp-red: #F3B3B3; --tp-red-bg: rgba(140, 45, 51, 0.42); --tp-red-bd: rgba(232, 131, 107, 0.50);
+    --tp-green: #6EE7B7; --tp-green-bg: rgba(16, 185, 129, 0.16); --tp-green-bd: rgba(52, 211, 153, 0.40);
+    --tp-blue: #93C5FD; --tp-blue-bg: rgba(59, 130, 246, 0.16); --tp-blue-bd: rgba(147, 197, 253, 0.35);
+    --tp-purple: #D8B4FE; --tp-purple-bg: rgba(168, 85, 247, 0.16); --tp-purple-bd: rgba(216, 180, 254, 0.36);
+    --tp-amber: #E5C9A3; --tp-amber-bg: rgba(180, 125, 65, 0.20); --tp-amber-bd: rgba(213, 184, 147, 0.38);
+    --tp-slate: #94A3B8; --tp-slate-bg: rgba(97, 120, 145, 0.18); --tp-slate-bd: rgba(97, 120, 145, 0.35);
+    --urg-urgent: #E8836B; --urg-urgent-bg: rgba(232, 131, 107, 0.14);
+    --urg-prime: #34D399; --urg-prime-bg: rgba(52, 211, 153, 0.14);
+    --urg-future: #617891;
+    --topbar-h: 64px;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+  .disp { font-family: 'Fraunces', serif; }
+
+  .topbar { position: sticky; top: 0; z-index: 60; background: rgba(27, 38, 59, 0.96); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(97, 120, 145, 0.35); padding: 12px 24px; }
+  .topbar-inner { max-width: 1380px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .brand-link { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); }
+  .brand-wordmark { display: flex; flex-direction: column; line-height: 1.1; }
+  .brand-name { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--tan); }
+  .brand-sub { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); margin-top: 2px; }
+  .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .live-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(52, 211, 153, 0.10); border: 1px solid rgba(52, 211, 153, 0.30); color: #6EE7B7; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; }
+  .live-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 13px; border-radius: 5px; font-size: 12px; font-weight: 600; font-family: inherit; text-decoration: none; cursor: pointer; border: 1px solid var(--border-strong); background: transparent; color: var(--ink); transition: all 0.15s ease; white-space: nowrap; }
+  .btn:hover:not(:disabled) { border-color: var(--tan); color: var(--tan); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-tan-outline { border-color: var(--tan); color: var(--tan); }
+  .btn-tan-outline:hover:not(:disabled) { background: rgba(213, 184, 147, 0.12); color: #fff; }
+  .btn-primary { background: var(--tan); border-color: var(--tan); color: var(--bg); font-weight: 700; }
+  .btn-primary:hover:not(:disabled) { background: var(--tan-hover); border-color: var(--tan-hover); color: var(--bg); }
+
+  .wrap { max-width: 1380px; margin: 0 auto; padding: 18px 24px 64px; }
+
+  .kpi-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
+  .kpi { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 7px; padding: 12px 15px; }
+  .kpi-accent { background: rgba(213, 184, 147, 0.11); border-color: var(--tan); }
+  .kpi-alert { background: rgba(122, 35, 41, 0.22); border-color: rgba(232, 131, 107, 0.45); }
+  .kpi-label { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 4px; }
+  .kpi-accent .kpi-label { color: var(--tan); }
+  .kpi-alert .kpi-label { color: #F3B3B3; }
+  .kpi-val { font-family: 'IBM Plex Mono', monospace; font-size: 21px; font-weight: 600; color: var(--ink); line-height: 1.2; }
+  .kpi-accent .kpi-val { color: var(--tan); }
+  .kpi-alert .kpi-val { color: var(--rose); }
+  .kpi-micro { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--ink-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi-accent .kpi-micro { color: var(--tan); opacity: 0.9; }
+
+  .map-card { position: relative; z-index: 1; isolation: isolate; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 7px; margin-bottom: 14px; overflow: hidden; }
+  .map-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 15px; background: rgba(20, 29, 46, 0.72); border-bottom: 1px solid rgba(97, 120, 145, 0.24); }
+  .map-title { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tan); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .map-sub { font-family: 'IBM Plex Sans', sans-serif; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink-muted); }
+  .map-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .map-btn { background: var(--bg); color: var(--ink-muted); border: 1px solid var(--border-strong); border-radius: 4px; padding: 4px 9px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: 'IBM Plex Mono', monospace; transition: all 0.15s ease; }
+  .map-btn:hover { color: #fff; border-color: var(--tan); }
+  .map-btn.active { background: rgba(213, 184, 147, 0.16); color: var(--tan); border-color: var(--tan); }
+  #auctionMap { height: 420px; width: 100%; background: #0E1522; }
+  #auctionMap.collapsed { display: none; }
+  .leaflet-container { background: #0E1522 !important; font-family: inherit !important; }
+  .map-legend-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 8px 15px; background: rgba(20, 29, 46, 0.72); border-top: 1px solid rgba(97, 120, 145, 0.22); font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: var(--ink-muted); }
+  .legend-items { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .leg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .sr-tooltip { background: #141D2E !important; border: 1px solid rgba(213, 184, 147, 0.5) !important; color: var(--ink) !important; border-radius: 6px !important; padding: 8px 11px !important; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6) !important; font-size: 12px !important; }
+  .sr-tooltip::before { display: none !important; }
+
+  .cmd-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 7px; padding: 13px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .cmd-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .search-wrap { position: relative; flex: 1 1 250px; min-width: 200px; }
+  .search-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ink-dim); pointer-events: none; }
+  .search-input { width: 100%; padding: 8px 12px 8px 32px; border-radius: 5px; background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink); font-size: 13px; font-family: inherit; outline: none; }
+  .search-input:focus { border-color: var(--tan); }
+  .search-input::placeholder { color: var(--ink-dim); }
+  select { padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 5px; font-size: 12.5px; background: var(--bg); color: var(--ink); font-family: inherit; outline: none; cursor: pointer; }
+  select:focus { border-color: var(--tan); }
+
+  .pill-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .filter-pill { padding: 5px 10px; border-radius: 5px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink-muted); font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; cursor: pointer; transition: all 0.15s ease; }
+  .filter-pill:hover { color: #fff; border-color: var(--tan); }
+  .filter-pill.active { background: rgba(213, 184, 147, 0.16); color: var(--tan); border-color: var(--tan); }
+  .filter-pill.active-red { background: var(--tp-red-bg); color: var(--tp-red); border-color: var(--tp-red-bd); }
+  .filter-pill.reset { border-style: dashed; margin-left: auto; }
+  .filter-pill.reset:hover { color: var(--rose); border-color: var(--rose); }
+
+  .pager-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 9px 16px; background: var(--bg-elevated); font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--ink-muted); }
+  .pager-bar.top { border: 1px solid var(--border); border-bottom: none; border-radius: 7px 7px 0 0; }
+  .pager-bar.bottom { border-top: 1px solid var(--border); border-radius: 0 0 7px 7px; }
+  .pg-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pg-btn { background: var(--bg); color: var(--ink); border: 1px solid var(--border-strong); border-radius: 4px; padding: 5px 10px; font-size: 11px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; cursor: pointer; }
+  .pg-btn:hover:not(:disabled) { border-color: var(--tan); color: var(--tan); }
+  .pg-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .pg-status { color: var(--tan); font-weight: 600; padding: 0 5px; }
+
+  .table-shell { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 0 0 7px 7px; overflow: visible; }
+  .table-scroll { overflow: visible; }
+  @media (max-width: 1040px) {
+    .table-shell { overflow: hidden; }
+    .table-scroll { overflow: auto; max-height: 74vh; }
+    thead th { top: 0 !important; }
+  }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+  thead th { position: -webkit-sticky; position: sticky; top: var(--topbar-h); z-index: 35; text-align: left; padding: 12px 14px; background: var(--bg-card); color: var(--tan); font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; border-bottom: 1px solid rgba(213, 184, 147, 0.32); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32); white-space: nowrap; }
+  thead th.right, tbody td.right { text-align: right; }
+  tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr.data-row { cursor: pointer; transition: background 0.12s ease; }
+  tbody tr.data-row:hover { background: var(--bg-card); }
+  tbody tr.data-row.is-selected { background: rgba(213, 184, 147, 0.12); }
+
+  .acct-name { font-weight: 600; font-size: 13px; color: var(--ink); }
+  .acct-locked { display: inline-flex; align-items: center; gap: 5px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; padding: 2px 7px; border-radius: 4px; color: #CBD5E1; background: var(--bg-card); border: 1px dashed var(--border-strong); }
+  .acct-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 3px; }
+
+  .tp { display: inline-flex; align-items: center; padding: 2.5px 7px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.02em; white-space: nowrap; margin: 2px 3px 2px 0; }
+  .tp-red { background: var(--tp-red-bg); color: var(--tp-red); border: 1px solid var(--tp-red-bd); font-weight: 600; }
+  .tp-green { background: var(--tp-green-bg); color: var(--tp-green); border: 1px solid var(--tp-green-bd); font-weight: 600; }
+  .tp-blue { background: var(--tp-blue-bg); color: var(--tp-blue); border: 1px solid var(--tp-blue-bd); }
+  .tp-purple { background: var(--tp-purple-bg); color: var(--tp-purple); border: 1px solid var(--tp-purple-bd); }
+  .tp-amber { background: var(--tp-amber-bg); color: var(--tp-amber); border: 1px solid var(--tp-amber-bd); }
+  .tp-slate { background: var(--tp-slate-bg); color: var(--tp-slate); border: 1px solid var(--tp-slate-bd); }
+
+  .xd-cell { display: inline-flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+  .xd-date { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; }
+  .xd-days { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-top: 3px; }
+  .xd-urgent .xd-date { color: var(--urg-urgent); }
+  .xd-urgent .xd-days { color: var(--urg-urgent); background: var(--urg-urgent-bg); border: 1px solid rgba(232, 131, 107, 0.35); }
+  .xd-prime .xd-date { color: var(--urg-prime); }
+  .xd-prime .xd-days { color: var(--urg-prime); background: var(--urg-prime-bg); border: 1px solid rgba(52, 211, 153, 0.35); }
+  .xd-future .xd-date { color: var(--urg-future); font-weight: 500; }
+  .xd-future .xd-days { color: var(--urg-future); }
+
+  /* Slide-Out Account Brief Drawer */
+  .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 190; background: rgba(10, 15, 26, 0.52); backdrop-filter: blur(2px); }
+  .drawer-backdrop.open { display: block; }
+  .brief-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 200; background: var(--bg); border-left: 1px solid rgba(213, 184, 147, 0.40); box-shadow: -20px 0 60px rgba(0, 0, 0, 0.65); transform: translateX(100%); transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); display: flex; flex-direction: column; }
+  .brief-drawer.open { transform: translateX(0); }
+  .drawer-head { padding: 18px 20px; background: var(--bg-elevated); border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .drawer-close { background: var(--bg); color: var(--ink-muted); border: 1px solid var(--border-strong); border-radius: 5px; width: 30px; height: 30px; font-size: 16px; cursor: pointer; flex-shrink: 0; }
+  .drawer-close:hover { color: var(--tan); border-color: var(--tan); }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 18px 20px 26px; display: flex; flex-direction: column; gap: 14px; }
+  .dr-box { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 7px; padding: 13px 15px; }
+  .dr-box-h { font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--tan); padding-bottom: 7px; margin-bottom: 10px; border-bottom: 1px solid rgba(97, 120, 145, 0.22); }
+  .dr-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .dr-k { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; color: var(--ink-muted); text-transform: uppercase; }
+  .dr-v { font-size: 12.5px; font-weight: 600; color: var(--ink); margin-top: 2px; word-break: break-word; }
+  .dr-v a { color: var(--tan); text-decoration: none; }
+  .dr-v a:hover { text-decoration: underline; }
+  .dr-wedge { background: rgba(213, 184, 147, 0.07); border: 1px solid rgba(213, 184, 147, 0.32); border-left: 3px solid var(--tan); border-radius: 6px; padding: 13px 15px; font-size: 12.5px; line-height: 1.58; color: #E2E8F0; }
+  .drawer-foot { padding: 14px 20px; background: var(--bg-elevated); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+  .config-box { background: rgba(122, 35, 41, 0.22); border: 1px solid rgba(232, 131, 107, 0.45); border-radius: 7px; padding: 16px 18px; margin-bottom: 14px; display: none; }
+  .config-box.show { display: block; }
+  .config-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .config-row input { flex: 1 1 240px; padding: 8px 10px; border-radius: 5px; background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink); font-size: 12px; font-family: 'IBM Plex Mono', monospace; }
+  .footnote { margin-top: 18px; font-size: 11.5px; color: var(--ink-muted); line-height: 1.6; }
+
+  @media (max-width: 1080px) { .kpi-strip { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 720px) { .topbar, .wrap { padding-left: 14px; padding-right: 14px; } .kpi-strip { grid-template-columns: 1fr 1fr; } #auctionMap { height: 320px; } }
+  @media (max-width: 480px) { .kpi-strip { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <a href="https://searsmontrisk.com" class="brand-link">
+      <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-label="Searsmont Risk Co. Emblem">
+        <circle cx="20" cy="21" r="15" fill="#7A2329" stroke="#D5B893" stroke-opacity="0.4" stroke-width="1.2"/>
+        <circle cx="20" cy="21" r="12.2" stroke="#D5B893" stroke-opacity="0.22" stroke-width="0.7" stroke-dasharray="2 2"/>
+        <polygon points="20,4 8,30 20,25" fill="#E5C9A3"/>
+        <polygon points="20,4 32,30 20,25" fill="#A88961"/>
+        <polygon points="8,30 20,25 32,30 20,33" fill="#5E4931" fill-opacity="0.85"/>
+        <line x1="20" y1="4" x2="20" y2="25" stroke="#FFF8EB" stroke-opacity="0.5" stroke-width="0.75"/>
+      </svg>
+      <div class="brand-wordmark">
+        <span class="brand-name">Searsmont Risk Co.</span>
+        <span class="brand-sub">U.S. Auction House Risk Index</span>
+      </div>
+    </a>
+    <div class="nav-actions">
+      <span class="live-chip">5 LIVE BOARDS · NC · TX · FL · VA · OH</span>
+      <button type="button" class="btn" id="lockToggleBtn" title="Preview how public visitors see locked records">Preview Locked</button>
+      <button type="button" class="btn btn-tan-outline" id="exportCsvBtn">↓ Export CSV</button>
+      <a href="mailto:desk@searsmontrisk.com?subject=Searsmont%20Risk%20Co.%20%E2%80%94%20Auction%20Index%20Access" class="btn btn-primary">Request Access</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="config-box" id="configBox">
+    <div class="mono" style="font-size:11px; color:#F3B3B3; font-weight:600;">SUPABASE CONNECTION REQUIRED</div>
+    <div style="font-size:12.5px; color:var(--ink-muted); margin-top:4px;">
+      <code>VITE_SUPABASE_URL</code> or <code>VITE_SUPABASE_ANON_KEY</code> was not detected. Paste them below to connect (saved in browser localStorage):
+    </div>
+    <div class="config-row">
+      <input type="text" id="cfgUrl" placeholder="https://your-project.supabase.co" />
+      <input type="text" id="cfgKey" placeholder="Supabase publishable / anon key" />
+      <button type="button" class="btn btn-primary" id="cfgSaveBtn">Connect &amp; Load</button>
+    </div>
+  </section>
+
+  <section class="kpi-strip">
+    <div class="kpi">
+      <div class="kpi-label">Tracked Auction Houses</div>
+      <div class="kpi-val" id="kpiTotal">—</div>
+      <div class="kpi-micro" id="kpiTotalSub">Loading auctions.houses…</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Statutory Verified</div>
+      <div class="kpi-val" id="kpiVerified">—</div>
+      <div class="kpi-micro" id="kpiVerifiedSub">NC · TX · FL · VA · OH boards</div>
+    </div>
+    <div class="kpi kpi-alert">
+      <div class="kpi-label">Lapsed / Compliance Flags</div>
+      <div class="kpi-val" id="kpiLapsed">—</div>
+      <div class="kpi-micro" id="kpiLapsedSub">Expired licenses + unmatched</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg. Buyer's Premium</div>
+      <div class="kpi-val" id="kpiBp">—</div>
+      <div class="kpi-micro" id="kpiBpSub">Published fee schedules</div>
+    </div>
+    <div class="kpi kpi-accent">
+      <div class="kpi-label">Est. Commission Pool</div>
+      <div class="kpi-val" id="kpiComm">—</div>
+      <div class="kpi-micro" id="kpiCommSub">12% avg · GL/Bailee/E&amp;O/Bond</div>
+    </div>
+  </section>
+
+  <section class="map-card">
+    <div class="map-header">
+      <div class="map-title">
+        <span>National Licensing &amp; Bailee Map</span>
+        <span class="map-sub">· Zoom freely &amp; click any pin to open Account Brief</span>
+      </div>
+      <div class="map-controls">
+        <button type="button" class="map-btn active" data-zoom="US">All U.S.</button>
+        <button type="button" class="map-btn" data-zoom="LIVE5">Live 5 Boards</button>
+        <button type="button" class="map-btn" data-zoom="OH">OH</button>
+        <button type="button" class="map-btn" data-zoom="NC">NC</button>
+        <button type="button" class="map-btn" data-zoom="VA">VA</button>
+        <button type="button" class="map-btn" data-zoom="FL">FL</button>
+        <button type="button" class="map-btn" data-zoom="TX">TX</button>
+        <button type="button" class="map-btn" id="mapToggleBtn">Hide Map</button>
+      </div>
+    </div>
+    <div id="auctionMap"></div>
+    <div class="map-legend-bar" id="mapLegendBar">
+      <div class="legend-items">
+        <span class="legend-item"><span class="leg-dot" style="background:#E8836B;"></span>Lapsed License</span>
+        <span class="legend-item"><span class="leg-dot" style="background:#34D399;"></span>Active Verified</span>
+        <span class="legend-item"><span class="leg-dot" style="background:#D5B893;"></span>Unmatched (Live Board State)</span>
+        <span class="legend-item"><span class="leg-dot" style="background:#60A5FA;"></span>Board Queued / Local</span>
+      </div>
+      <span id="mapPinCount">— pins plotted</span>
+    </div>
+  </section>
+
+  <section class="cmd-card">
+    <div class="cmd-row">
+      <div class="search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="text" id="searchInput" class="search-input" placeholder="Search house, city, state, license #, board, email..." autocomplete="off" />
+      </div>
+      <select id="stateFilter" title="Filter by State"><option value="ALL">State: All (50)</option></select>
+      <select id="statusFilter" title="Filter by Statutory Status">
+        <option value="ALL">Status: All Statutory</option>
+        <option value="LIVE_BOARDS">Live 5 Boards Only (NC/TX/FL/VA/OH)</option>
+        <option value="VERIFIED">Verified Matched (Active + Lapsed)</option>
+        <option value="ACTIVE">Active Licensed</option>
+        <option value="LAPSED">Lapsed / Expired (Compliance Wedge)</option>
+        <option value="UNMATCHED_LIVE">Unmatched in Live Board State</option>
+        <option value="QUEUED">State Board Queued (Wave 3+)</option>
+        <option value="UNREG">Local / No State Board</option>
+      </select>
+      <select id="xDateFilter" title="Filter by License Expiration Window">
+        <option value="ALL">X-Date: All</option>
+        <option value="EXPIRED">Already Expired / Lapsed</option>
+        <option value="URGENT">&lt; 90 Days (Urgent)</option>
+        <option value="PRIME">90–120 Days (Prime Window)</option>
+        <option value="FUTURE">&gt; 120 Days (Future)</option>
+        <option value="HAS_DATE">Has Exact Expiration Date</option>
+      </select>
+      <select id="sortFilter" title="Sort Order">
+        <option value="PRIORITY">Sort: Compliance &amp; Licensing First</option>
+        <option value="XDATE">Sort: Soonest Expiration</option>
+        <option value="BP">Sort: Highest Buyer's Premium</option>
+        <option value="NAME">Sort: Account Name (A–Z)</option>
+      </select>
+    </div>
+    <div class="pill-row">
+      <button type="button" class="filter-pill" id="pillLive5">Live 5 Boards</button>
+      <button type="button" class="filter-pill" id="pillLapsed">Lapsed Licenses Only</button>
+      <button type="button" class="filter-pill" id="pillEmail">Has Direct Email</button>
+      <button type="button" class="filter-pill" id="pillFlood">FEMA SFHA Flood Risk</button>
+      <button type="button" class="filter-pill" id="pillBp">Has Buyer's Premium</button>
+      <button type="button" class="filter-pill reset" id="resetBtn">Reset All ✕</button>
+    </div>
+  </section>
+
+  <div class="pager-bar top" id="topPager" style="display:none;"></div>
+
+  <section class="table-shell">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th id="acctColHead">Account</th>
+            <th>Board &amp; License</th>
+            <th>Statutory Status</th>
+            <th>Exposure Signals</th>
+            <th>Buyer's Prem.</th>
+            <th>Statutory Security</th>
+            <th class="right">X-Date</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="7" class="mono" style="text-align:center; padding:44px; color:var(--ink-muted);">Connecting to Supabase <code>auctions.houses</code>…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager-bar bottom" id="bottomPager"></div>
+  </section>
+
+  <p class="footnote">
+    Data sourced from primary state auctioneer regulatory boards (NCALB, TX TDLR, FL DBPR, VA DPOR, OH ODA), FEMA flood hazard layers, and published commercial auction house schedules. States without an ingested board are classified by statutory regime (State Board Queued vs. Local / No State License). Direct inquiries: <span class="mono" style="color:var(--tan);">desk@searsmontrisk.com</span>.
+  </p>
+</main>
+
+<!-- Slide-Out Account Brief Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="brief-drawer" id="briefDrawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <div class="mono" id="drEyebrow" style="font-size:10px; color:var(--tan); letter-spacing:0.1em; text-transform:uppercase;">ACCOUNT BRIEF</div>
+      <h2 id="drTitle" style="margin:4px 0 4px; font-size:19px; line-height:1.2; color:#fff;">—</h2>
+      <div id="drSub" style="font-size:12px; color:var(--ink-muted);">—</div>
+    </div>
+    <button type="button" class="drawer-close" id="drawerCloseBtn" aria-label="Close Account Brief">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-foot">
+    <div style="display:flex; gap:7px; flex-wrap:wrap;">
+      <button type="button" class="btn" id="drZoomBtn">Locate on Map</button>
+      <button type="button" class="btn" id="drCopyBtn">Copy Brief</button>
+    </div>
+    <button type="button" class="btn btn-primary" id="drPdfBtn">↓ Placement Brief PDF</button>
+  </div>
+</aside>
+
+<script type="module">
+  // Direct import.meta.env references so Vite statically injects Vercel env vars at build time
+  let ENV_URL = "";
+  let ENV_KEY = "";
+  try { ENV_URL = import.meta.env.VITE_SUPABASE_URL || ""; } catch {}
+  try { ENV_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_KEY || ""; } catch {}
+  ENV_URL = (ENV_URL || localStorage.getItem("sr_auc_url") || "").trim();
+  ENV_KEY = (ENV_KEY || localStorage.getItem("sr_auc_key") || "").trim();
+
+  const LIVE_BOARD_STATES = new Set(["NC", "TX", "FL", "VA", "OH"]);
+  const QUEUED_BOARD_STATES = new Set(["AL","AR","CA","GA","IL","IN","KY","LA","ME","MA","MS","NH","ND","PA","SC","TN","VT","WA","WV","WI"]);
+  const LOCAL_ONLY_STATES = new Set(["MN","MO","NE","SD","UT","WY"]);
+
+  const BOARD_NOTES = {
+    NC: { board: "NCALB", sec: "NCALB Recovery Fund + Trust Acct" },
+    TX: { board: "TX TDLR", sec: "TX Recovery Fund ($100K/sale) + Trust Acct" },
+    FL: { board: "FL DBPR", sec: "FL Recovery Fund ($100K) + Escrow" },
+    VA: { board: "VA DPOR", sec: "VA $10K Surety Bond (2-yr) + Escrow" },
+    OH: { board: "OH ODA", sec: "OH $25K Surety Bond (3-yr) / Recovery Fund" },
+    WA: { board: "WA DOL (Queued)", sec: "WA $5K–$25K Tiered Bond" },
+    CA: { board: "CA SOS Bond (Queued)", sec: "CA $20K Surety Bond (2-yr)" },
+    PA: { board: "PA Board (Queued)", sec: "PA $5K Surety Bond" },
+    WV: { board: "WV Dept Ag (Queued)", sec: "WV $25K Surety Bond" },
+    AL: { board: "AL Board (Queued)", sec: "AL $10K Surety Bond" },
+    LA: { board: "LA Board (Queued)", sec: "LA $10K Surety Bond" },
+    ME: { board: "ME Board (Queued)", sec: "ME $10K Surety Bond" },
+    MA: { board: "MA State (Queued)", sec: "MA $10K Surety Bond" },
+    MS: { board: "MS Comm (Queued)", sec: "MS $10K Surety Bond" }
+  };
+
+  const ZOOM_PRESETS = {
+    US: { center: [38.5, -96.0], zoom: 4 },
+    LIVE5: { center: [34.8, -86.5], zoom: 5 },
+    OH: { center: [40.3, -82.8], zoom: 7 },
+    NC: { center: [35.5, -79.4], zoom: 7 },
+    VA: { center: [37.5, -79.0], zoom: 7 },
+    FL: { center: [28.0, -82.0], zoom: 6 },
+    TX: { center: [31.2, -99.3], zoom: 6 }
+  };
+
+  const state = {
+    allRows: [], filtered: [], page: 1, pageSize: 25,
+    selectedId: null, previewLocked: false, mapOpen: true,
+    flags: { live5: false, lapsed: false, email: false, flood: false, bp: false }
+  };
+
+  let sb = null, map = null, markerLayer = null, canvasRenderer = null, searchTimer = null;
+  const $ = id => document.getElementById(id);
+
+  function syncTopbar() {
+    document.documentElement.style.setProperty("--topbar-h", `${$("topbar")?.offsetHeight || 64}px`);
+  }
+  syncTopbar();
+  window.addEventListener("resize", syncTopbar);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncTopbar).observe($("topbar"));
+
+  const escHtml = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const fmtCompact = n => {
+    const v = Number(n || 0);
+    if (!v || isNaN(v)) return "$0";
+    if (v >= 1e9) return "$" + (v / 1e9).toFixed(2) + "B";
+    if (v >= 1e6) return "$" + (v / 1e6).toFixed(2) + "M";
+    if (v >= 1e3) return "$" + Math.round(v / 1e3) + "K";
+    return "$" + Math.round(v).toLocaleString("en-US");
+  };
+  const daysUntil = iso => {
+    if (!iso) return null;
+    const ms = new Date(String(iso).slice(0, 10) + "T00:00:00").getTime();
+    return isNaN(ms) ? null : Math.ceil((ms - Date.now()) / 86400000);
+  };
+  const normUrl = u => { const s = String(u || "").trim(); return !s ? "" : (/^https?:\/\//i.test(s) ? s : `https://${s}`); };
+
+  function classifyRow(r) {
+    const st = (r.state || "").trim().toUpperCase();
+    const statUp = (r.state_reg_status || "").trim().toUpperCase();
+    const hasLic = Boolean((r.state_license_num || "").trim());
+
+    let cat = "UNREG", lbl = "No State Board", prio = 5;
+    if (statUp.includes("LAPSE") || statUp.includes("EXPIRE") || statUp.includes("INACTIVE") || statUp.includes("SUSPEND")) {
+      cat = "LAPSED"; lbl = "Lapsed"; prio = 1;
+    } else if (statUp.includes("ACTIVE") || (hasLic && statUp !== "UNMATCHED")) {
+      cat = "ACTIVE"; lbl = "Active"; prio = 2;
+    } else if (LIVE_BOARD_STATES.has(st)) {
+      cat = "UNMATCHED_LIVE"; lbl = "Unmatched (Live)"; prio = 3;
+    } else if (QUEUED_BOARD_STATES.has(st)) {
+      cat = "QUEUED"; lbl = "Board Queued"; prio = 4;
+    } else if (LOCAL_ONLY_STATES.has(st)) {
+      cat = "UNREG"; lbl = "County / Local"; prio = 5;
+    }
+
+    const board = (r.state_reg_board || "").trim() || (BOARD_NOTES[st]?.board || (LOCAL_ONLY_STATES.has(st) ? "County / Municipal" : "Unregulated"));
+    const security = (r.statutory_security || "").trim() || (BOARD_NOTES[st]?.sec || (QUEUED_BOARD_STATES.has(st) ? "State Statutory Bond/Fund" : "—"));
+    const expDate = r.license_exp_date ? String(r.license_exp_date).slice(0, 10) : null;
+    const bp = Number(r.buyer_premium_pct || 0);
+
+    let prem = 8500;
+    if (bp >= 18) prem += 4500; else if (bp >= 12) prem += 2500;
+    if (r.sfha_high_risk) prem += 3200;
+    if (cat === "LAPSED") prem += 2000;
+    if ((r.license_type || "").toUpperCase().match(/FIRM|BUSINESS|AB|ACPA/)) prem += 3000;
+
+    r._id = String(r.az_id || `${r.name}-${st}`);
+    r._state = st; r._cat = cat; r._statusLabel = lbl; r._priority = prio;
+    r._board = board; r._security = security; r._expDate = expDate; r._days = daysUntil(expDate);
+    r._bp = bp > 0 ? bp : null; r._prem = prem;
+    r._hasCoord = Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng)) && Number(r.lat) > 18 && Number(r.lat) < 72 && Number(r.lng) > -180 && Number(r.lng) < -60;
+    r._search = [r.az_id, r.name, r.city, st, r.zip, r.email, r.phone, r.state_license_num, board, r.license_type, r.hazard_specialty_tag, lbl].filter(Boolean).join(" ").toLowerCase();
+    return r;
+  }
+
+  function buildWhyNow(r) {
+    const loc = [r.city, r._state].filter(Boolean).join(", ") || "their state";
+    const bpNote = r._bp ? ` Publishes a ${r._bp.toFixed(1)}% buyer's premium schedule.` : "";
+    const floodNote = r.sfha_high_risk ? ` Facility sits inside a FEMA Special Flood Hazard Area (${r.fema_flood_zone || "SFHA"})—verify consigned bailee goods carry flood sublimits.` : "";
+    if (r._cat === "LAPSED") {
+      return `Active commercial auction operator in ${loc} showing a LAPSED ${r._board} license (#${r.state_license_num || "on file"}${r._expDate ? `, expired ${r._expDate}` : ""}). Immediate E&O, statutory surety (${r._security}), and compliance reinstatement wedge before a consignment dispute hits.${bpNote}${floodNote}`;
+    }
+    if (r._cat === "ACTIVE") {
+      const timing = r._expDate ? (r._days !== null && r._days >= 0 ? `renews in ${r._days} days (${r._expDate})` : `expiration logged ${r._expDate}`) : "verified active on board roster";
+      return `Verified ${r._board} licensee (${r.license_type || "Licensed"} #${r.state_license_num || "—"}) in ${loc}; license ${timing}. Anchor outreach around ${r._security}, bailee/inland marine limits for consigned property, and multi-line GL/E&O remarketing.${bpNote}${floodNote}`;
+    }
+    if (r._cat === "UNMATCHED_LIVE") {
+      return `Active commercial auction house in ${loc} (${r._board} jurisdiction) with no matching active record on the latest state roster. Verify whether operations run under a separate principal license, DBA, or require bond/compliance remediation.${bpNote}${floodNote}`;
+    }
+    return `Commercial auction house operating in ${loc} (${r._statusLabel}). Lead with consigned-goods bailee coverage, inland marine transit limits, and E&O protection for high-value estate or equipment sales.${bpNote}${floodNote}`;
+  }
+
+  function initMap() {
+    if (map) return;
+    canvasRenderer = L.canvas({ padding: 0.5 });
+    map = L.map("auctionMap", { center: ZOOM_PRESETS.US.center, zoom: ZOOM_PRESETS.US.zoom, minZoom: 3, maxZoom: 18, zoomControl: true, preferCanvas: true });
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { attribution: "&copy; OpenStreetMap &copy; CARTO", subdomains: "abcd", maxZoom: 19 }).addTo(map);
+    markerLayer = L.layerGroup().addTo(map);
+  }
+
+  function pinStyle(r) {
+    if (r._cat === "LAPSED") return { color: "#F3B3B3", fillColor: "#E8836B", radius: 6.5, fillOpacity: 0.95, weight: 1.5 };
+    if (r._cat === "ACTIVE") return { color: "#A7F3D0", fillColor: "#34D399", radius: 5.0, fillOpacity: 0.88, weight: 1 };
+    if (r._cat === "UNMATCHED_LIVE") return { color: "#E5C9A3", fillColor: "#D5B893", radius: 4.5, fillOpacity: 0.80, weight: 0.8 };
+    return { color: "#93C5FD", fillColor: "#4A6FA5", radius: 3.6, fillOpacity: 0.58, weight: 0.5 };
+  }
+
+  function renderMapPins() {
+    if (!map || !markerLayer) return;
+    markerLayer.clearLayers();
+    if (!state.mapOpen) return;
+    const ordered = [...state.filtered].sort((a, b) => b._priority - a._priority);
+    let plotted = 0;
+    for (let i = 0; i < ordered.length; i++) {
+      const r = ordered[i];
+      if (!r._hasCoord) continue;
+      plotted++;
+      const m = L.circleMarker([Number(r.lat), Number(r.lng)], { ...pinStyle(r), renderer: canvasRenderer });
+      const title = state.previewLocked ? `Locked House · ${r._id.replace(/\.0$/, "")}` : r.name;
+      m.bindTooltip(
+        `<div style="font-weight:700; color:#D5B893; margin-bottom:3px;">${escHtml(title)}</div>
+         <div>${escHtml(r.city || "—")}, ${escHtml(r._state)} · <strong>${escHtml(r._statusLabel)}</strong></div>
+         <div style="color:#94A3B8; font-size:11px; margin-top:2px;">${escHtml(r._board)}${r.state_license_num ? " · #" + escHtml(r.state_license_num) : ""}${r._expDate ? " · Exp " + escHtml(r._expDate) : ""}</div>`,
+        { direction: "top", offset: [0, -5], className: "sr-tooltip" }
+      );
+      m.on("click", () => openDrawer(r._id));
+      m.addTo(markerLayer);
+    }
+    $("mapPinCount").textContent = `${plotted.toLocaleString()} pins plotted`;
+  }
+
+  async function connectAndLoad(url, key) {
+    if (!url || !key) {
+      $("configBox").classList.add("show");
+      $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:40px; color:var(--rose);">Missing Supabase URL/Key—enter credentials above to load auctions.houses.</td></tr>`;
+      return;
+    }
+    $("configBox").classList.remove("show");
+    sb = window.supabase.createClient(url, key, { db: { schema: "auctions" } });
+
+    const fetched = [];
+    let from = 0;
+    const chunk = 1000;
+    while (true) {
+      $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:42px; color:var(--ink-muted);">Loading auctions.houses… (${fetched.length.toLocaleString()} rows)</td></tr>`;
+      const { data, error } = await sb.from("houses").select("*").range(from, from + chunk - 1);
+      if (error) {
+        $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:42px; color:var(--rose);">Supabase error: ${escHtml(error.message)}</td></tr>`;
+        return;
+      }
+      if (!data || !data.length) break;
+      for (let i = 0; i < data.length; i++) fetched.push(classifyRow(data[i]));
+      if (data.length < chunk) break;
+      from += chunk;
+    }
+    state.allRows = fetched;
+    populateStateDropdown();
+    applyFilters(true);
+  }
+
+  function populateStateDropdown() {
+    const counts = {};
+    for (const r of state.allRows) counts[r._state || "??"] = (counts[r._state || "??"] || 0) + 1;
+    const states = Object.keys(counts).sort((a, b) => {
+      const al = LIVE_BOARD_STATES.has(a) ? 0 : 1, bl = LIVE_BOARD_STATES.has(b) ? 0 : 1;
+      return al !== bl ? al - bl : counts[b] - counts[a];
+    });
+    $("stateFilter").innerHTML = `<option value="ALL">State: All (${state.allRows.length.toLocaleString()})</option>` +
+      states.map(s => `<option value="${escHtml(s)}">${escHtml(s)} (${counts[s].toLocaleString()})${LIVE_BOARD_STATES.has(s) ? " ★" : ""}</option>`).join("");
+  }
+
+  function applyFilters(resetPage = true) {
+    const q = $("searchInput").value.trim().toLowerCase();
+    const stFilter = $("stateFilter").value;
+    const statFilter = $("statusFilter").value;
+    const xFilter = $("xDateFilter").value;
+    const sortBy = $("sortFilter").value;
+
+    const out = [];
+    for (let i = 0; i < state.allRows.length; i++) {
+      const r = state.allRows[i];
+      if (stFilter !== "ALL" && r._state !== stFilter) continue;
+      if (state.flags.live5 && !LIVE_BOARD_STATES.has(r._state)) continue;
+      if (state.flags.lapsed && r._cat !== "LAPSED") continue;
+      if (state.flags.email && !(r.email && r.email.trim())) continue;
+      if (state.flags.flood && !r.sfha_high_risk) continue;
+      if (state.flags.bp && !r._bp) continue;
+
+      if (statFilter === "LIVE_BOARDS" && !LIVE_BOARD_STATES.has(r._state)) continue;
+      if (statFilter === "VERIFIED" && r._cat !== "ACTIVE" && r._cat !== "LAPSED") continue;
+      if (statFilter === "ACTIVE" && r._cat !== "ACTIVE") continue;
+      if (statFilter === "LAPSED" && r._cat !== "LAPSED") continue;
+      if (statFilter === "UNMATCHED_LIVE" && r._cat !== "UNMATCHED_LIVE") continue;
+      if (statFilter === "QUEUED" && r._cat !== "QUEUED") continue;
+      if (statFilter === "UNREG" && r._cat !== "UNREG") continue;
+
+      if (xFilter !== "ALL") {
+        const d = r._days;
+        if (xFilter === "HAS_DATE" && !r._expDate) continue;
+        if (xFilter === "EXPIRED" && !(r._cat === "LAPSED" || (d !== null && d < 0))) continue;
+        if (xFilter === "URGENT" && !(d !== null && d >= 0 && d < 90)) continue;
+        if (xFilter === "PRIME" && !(d !== null && d >= 90 && d <= 120)) continue;
+        if (xFilter === "FUTURE" && !(d !== null && d > 120)) continue;
+      }
+      if (q && !r._search.includes(q)) continue;
+      out.push(r);
+    }
+
+    if (sortBy === "PRIORITY") {
+      out.sort((a, b) => (a._priority !== b._priority) ? a._priority - b._priority : ((a._days ?? 999999) - (b._days ?? 999999)) || ((b._bp || 0) - (a._bp || 0)));
+    } else if (sortBy === "XDATE") {
+      out.sort((a, b) => (a._days ?? 999999) - (b._days ?? 999999));
+    } else if (sortBy === "BP") {
+      out.sort((a, b) => (b._bp || 0) - (a._bp || 0));
+    } else if (sortBy === "NAME") {
+      out.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+    }
+
+    state.filtered = out;
+    if (resetPage) state.page = 1;
+    renderKpis();
+    renderTable();
+    renderMapPins();
+  }
+
+  function renderKpis() {
+    const rows = state.filtered;
+    let verified = 0, active = 0, lapsed = 0, unmatchedLive = 0, emailCnt = 0, coordCnt = 0, bpSum = 0, bpCnt = 0, premSum = 0;
+    for (const r of rows) {
+      if (r._cat === "ACTIVE") { verified++; active++; }
+      else if (r._cat === "LAPSED") { verified++; lapsed++; }
+      else if (r._cat === "UNMATCHED_LIVE") unmatchedLive++;
+      if (r.email && r.email.trim()) emailCnt++;
+      if (r._hasCoord) coordCnt++;
+      if (r._bp) { bpSum += r._bp; bpCnt++; }
+      premSum += r._prem;
+    }
+    const emailPct = rows.length ? Math.round((emailCnt / rows.length) * 100) : 0;
+    $("kpiTotal").textContent = rows.length.toLocaleString();
+    $("kpiTotalSub").textContent = `${emailPct}% direct email • ${coordCnt.toLocaleString()} geocoded`;
+    $("kpiVerified").textContent = verified.toLocaleString();
+    $("kpiVerifiedSub").textContent = `${active.toLocaleString()} active • ${lapsed.toLocaleString()} lapsed (5 boards)`;
+    $("kpiLapsed").textContent = lapsed.toLocaleString();
+    $("kpiLapsedSub").textContent = `+ ${unmatchedLive.toLocaleString()} unmatched in live board states`;
+    $("kpiBp").textContent = bpCnt ? `${(bpSum / bpCnt).toFixed(1)}%` : "—";
+    $("kpiBpSub").textContent = `${bpCnt.toLocaleString()} published fee schedules`;
+    $("kpiComm").textContent = fmtCompact(premSum * 0.12);
+    $("kpiCommSub").textContent = `12% avg • ${fmtCompact(premSum)} est. prem`;
+    $("exportCsvBtn").textContent = `↓ Export CSV (${rows.length.toLocaleString()})`;
+  }
+
+  function statusPillHtml(r) {
+    if (r._cat === "LAPSED") return `<span class="tp tp-red">LAPSED</span>`;
+    if (r._cat === "ACTIVE") return `<span class="tp tp-green">ACTIVE</span>`;
+    if (r._cat === "UNMATCHED_LIVE") return `<span class="tp tp-amber">UNMATCHED</span>`;
+    if (r._cat === "QUEUED") return `<span class="tp tp-slate">BOARD QUEUED</span>`;
+    return `<span class="tp tp-slate">${escHtml(r._statusLabel.toUpperCase())}</span>`;
+  }
+
+  function triggersHtml(r) {
+    const out = [];
+    if (r._cat === "LAPSED") out.push(`<span class="tp tp-red">COMPLIANCE GAP</span>`);
+    if (r.sfha_high_risk) out.push(`<span class="tp tp-red">SFHA FLOOD${r.fema_flood_zone ? " · " + escHtml(r.fema_flood_zone) : ""}</span>`);
+    if (r.email && r.email.trim()) out.push(`<span class="tp tp-purple">DIRECT EMAIL</span>`);
+    if ((r.license_type || "").toUpperCase().match(/FIRM|BUSINESS|AB|ACPA/)) out.push(`<span class="tp tp-blue">FIRM LICENSE</span>`);
+    if (r.hazard_specialty_tag && !/general estate/i.test(r.hazard_specialty_tag)) out.push(`<span class="tp tp-amber">${escHtml(r.hazard_specialty_tag.slice(0, 26))}</span>`);
+    return out.length ? out.join("") : `<span style="color:var(--ink-dim); font-size:11px;">Standard Bailee</span>`;
+  }
+
+  function renderPager(el, total, start, end, totalPages, isBottom) {
+    if (!total) { el.innerHTML = ""; if (!isBottom) el.style.display = "none"; return; }
+    if (!isBottom) el.style.display = "flex";
+    el.innerHTML = `
+      <span>Showing <strong style="color:#F1F5F9;">${(start + 1).toLocaleString()}–${end.toLocaleString()}</strong> of <strong style="color:#F1F5F9;">${total.toLocaleString()}</strong> auction houses</span>
+      <div class="pg-controls">
+        <button type="button" class="pg-btn" data-act="first" ${state.page <= 1 ? "disabled" : ""}>«</button>
+        <button type="button" class="pg-btn" data-act="prev" ${state.page <= 1 ? "disabled" : ""}>← Prev</button>
+        <span class="pg-status">Page ${state.page.toLocaleString()} / ${totalPages.toLocaleString()}</span>
+        <button type="button" class="pg-btn" data-act="next" ${state.page >= totalPages ? "disabled" : ""}>Next →</button>
+        <button type="button" class="pg-btn" data-act="last" ${state.page >= totalPages ? "disabled" : ""}>»</button>
+        <select class="pg-size" style="padding:4px 7px; font-size:11px; font-family:'IBM Plex Mono',monospace;">
+          <option value="25" ${state.pageSize === 25 ? "selected" : ""}>25 / pg</option>
+          <option value="50" ${state.pageSize === 50 ? "selected" : ""}>50 / pg</option>
+          <option value="100" ${state.pageSize === 100 ? "selected" : ""}>100 / pg</option>
+        </select>
+      </div>`;
+    const go = p => {
+      state.page = Math.max(1, Math.min(p, totalPages));
+      renderTable();
+      if (isBottom) window.scrollTo({ top: Math.max(0, ($("topPager").getBoundingClientRect().top + window.scrollY) - ($("topbar").offsetHeight || 64) - 8), behavior: "smooth" });
+    };
+    el.querySelector('[data-act="first"]').onclick = () => go(1);
+    el.querySelector('[data-act="prev"]').onclick = () => go(state.page - 1);
+    el.querySelector('[data-act="next"]').onclick = () => go(state.page + 1);
+    el.querySelector('[data-act="last"]').onclick = () => go(totalPages);
+    el.querySelector(".pg-size").onchange = e => { state.pageSize = Number(e.target.value) || 25; go(1); };
+  }
+
+  function renderTable() {
+    const tbody = $("tableBody");
+    const total = state.filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    const start = (state.page - 1) * state.pageSize;
+    const end = Math.min(start + state.pageSize, total);
+    const slice = state.filtered.slice(start, end);
+    $("acctColHead").textContent = state.previewLocked ? "Account (Locked)" : "Account";
+
+    if (!slice.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:40px; color:var(--ink-muted);">No auction houses match your current filters.</td></tr>`;
+      renderPager($("topPager"), 0, 0, 0, 1, false);
+      renderPager($("bottomPager"), 0, 0, 0, 1, true);
+      return;
+    }
+
+    tbody.innerHTML = slice.map(r => {
+      const sel = state.selectedId === r._id;
+      const d = r._days;
+      let xdCls = "xd-future", xdTag = d !== null ? `${d}d` : "";
+      if (r._cat === "LAPSED" || (d !== null && d < 0)) { xdCls = "xd-urgent"; xdTag = d !== null ? `${d}d` : "LAPSED"; }
+      else if (d !== null && d < 90) xdCls = "xd-urgent";
+      else if (d !== null && d <= 120) xdCls = "xd-prime";
+
+      const acctHtml = state.previewLocked
+        ? `<span class="acct-locked">🔒 AUC-${escHtml(r._id.replace(/\.0$/, ""))}</span>`
+        : `<div class="acct-name">${escHtml(r.name || "—")}</div>`;
+      const licHtml = r.state_license_num
+        ? `<div class="mono" style="font-size:12px; color:#fff; font-weight:600;">${escHtml(r._board)} · #${escHtml(r.state_license_num)}</div><div style="font-size:11px; color:var(--ink-muted); margin-top:2px;">${escHtml(r.license_type || "Licensed")}</div>`
+        : `<div class="mono" style="font-size:11.5px; color:var(--ink-muted);">${escHtml(r._board)}</div>`;
+      const xdHtml = r._expDate
+        ? `<div class="xd-cell ${xdCls}"><span class="xd-date">${escHtml(r._expDate)}</span><span class="xd-days">${escHtml(xdTag)}</span></div>`
+        : `<span class="mono" style="color:var(--ink-dim); font-size:11.5px;">${r._cat === "LAPSED" ? '<span style="color:var(--rose);">LAPSED</span>' : "—"}</span>`;
+
+      return `
+        <tr class="data-row ${sel ? "is-selected" : ""}" data-id="${escHtml(r._id)}">
+          <td style="min-width:230px;">${acctHtml}<div class="acct-sub">${escHtml(r.city || "—")}, ${escHtml(r._state)} ${escHtml(r.zip || "")}</div></td>
+          <td>${licHtml}</td>
+          <td>${statusPillHtml(r)}</td>
+          <td>${triggersHtml(r)}</td>
+          <td class="mono" style="color:${r._bp ? "var(--tan)" : "var(--ink-dim)"}; font-weight:${r._bp ? "600" : "400"};">${r._bp ? r._bp.toFixed(1) + "%" : "—"}</td>
+          <td style="font-size:11.5px; color:var(--ink-muted); max-width:190px;">${escHtml(r._security)}</td>
+          <td class="right">${xdHtml}</td>
+        </tr>`;
+    }).join("");
+
+    renderPager($("topPager"), total, start, end, totalPages, false);
+    renderPager($("bottomPager"), total, start, end, totalPages, true);
+  }
+
+  // --- Slide-Out Account Brief Drawer ---
+  function openDrawer(id) {
+    const r = state.allRows.find(x => x._id === id);
+    if (!r) return;
+    state.selectedId = id;
+    renderTable();
+
+    const locked = state.previewLocked;
+    const addr = [r.address, r.city, r._state, r.zip].filter(Boolean).join(", ") || "—";
+    const web = normUrl(r.website);
+
+    $("drEyebrow").textContent = `${r._board} · ${r._statusLabel.toUpperCase()}`;
+    $("drTitle").textContent = locked ? `Locked House · AUC-${r._id.replace(/\.0$/, "")}` : (r.name || "—");
+    $("drSub").textContent = `${r.city || "—"}, ${r._state} ${r.zip || ""} · Est. Premium ${fmtCompact(r._prem)}/yr`;
+
+    $("drawerBody").innerHTML = `
+      <div class="dr-box">
+        <div class="dr-box-h">Statutory Licensing &amp; Security</div>
+        <div class="dr-kv">
+          <div><div class="dr-k">Regulatory Board</div><div class="dr-v">${escHtml(r._board)}</div></div>
+          <div><div class="dr-k">Status</div><div class="dr-v">${statusPillHtml(r)}</div></div>
+          <div><div class="dr-k">License Number</div><div class="dr-v mono">${escHtml(r.state_license_num || "—")}</div></div>
+          <div><div class="dr-k">License Class</div><div class="dr-v">${escHtml(r.license_type || "—")}</div></div>
+          <div><div class="dr-k">Expiration X-Date</div><div class="dr-v mono" style="color:${r._cat === "LAPSED" ? "var(--rose)" : "var(--tan)"};">${escHtml(r._expDate || r.renewal_window || "—")}${r._days !== null ? ` (${r._days}d)` : ""}</div></div>
+          <div><div class="dr-k">Statutory Security</div><div class="dr-v">${escHtml(r._security)}</div></div>
+        </div>
+      </div>
+
+      <div class="dr-box">
+        <div class="dr-box-h">Bailee, Flood &amp; Commercial Profile</div>
+        <div class="dr-kv">
+          <div><div class="dr-k">Buyer's Premium</div><div class="dr-v mono" style="color:var(--tan);">${r._bp ? r._bp.toFixed(1) + "%" : "Unpublished"}</div></div>
+          <div><div class="dr-k">Exposure Class</div><div class="dr-v">${escHtml(r.hazard_specialty_tag || "General Estate / Personal Property")}</div></div>
+          <div><div class="dr-k">FEMA Flood Zone</div><div class="dr-v" style="color:${r.sfha_high_risk ? "var(--rose)" : "var(--ink)"};">${escHtml(r.fema_flood_zone || "Unflagged")}${r.sfha_high_risk ? " (SFHA High Risk)" : ""}</div></div>
+          <div><div class="dr-k">Est. Annual Comm (12%)</div><div class="dr-v mono" style="color:var(--tan);">${fmtCompact(r._prem * 0.12)}</div></div>
+        </div>
+      </div>
+
+      <div class="dr-wedge">
+        <div class="mono" style="font-size:10px; color:var(--tan); font-weight:600; letter-spacing:0.08em; margin-bottom:5px;">"WHY NOW:" UNDERWRITING WEDGE</div>
+        <div>${escHtml(buildWhyNow(r))}</div>
+      </div>
+
+      <div class="dr-box">
+        <div class="dr-box-h">Direct Contact &amp; Coordinates</div>
+        ${locked
+          ? `<div style="font-size:12px; color:var(--ink-muted);">🔒 Contact details locked in Public Preview. Toggle <strong>Preview Locked</strong> off to inspect.</div>`
+          : `<div class="dr-kv">
+              <div><div class="dr-k">Direct Email</div><div class="dr-v mono" style="font-size:11.5px;">${r.email ? `<a href="mailto:${escHtml(r.email)}">${escHtml(r.email)}</a>` : "—"}</div></div>
+              <div><div class="dr-k">Phone</div><div class="dr-v mono">${r.phone ? `<a href="tel:${escHtml(r.phone)}">${escHtml(r.phone)}</a>` : "—"}</div></div>
+              <div style="grid-column:1 / -1;"><div class="dr-k">Website</div><div class="dr-v mono" style="font-size:11.5px;">${web ? `<a href="${escHtml(web)}" target="_blank" rel="noopener">${escHtml(r.website)}</a>` : "—"}</div></div>
+              <div style="grid-column:1 / -1;"><div class="dr-k">Street Address</div><div class="dr-v">${escHtml(addr)}</div></div>
+            </div>`}
+      </div>`;
+
+    $("drZoomBtn").disabled = !r._hasCoord;
+    $("drawerBackdrop").classList.add("open");
+    $("briefDrawer").classList.add("open");
+    $("briefDrawer").setAttribute("aria-hidden", "false");
+  }
+
+  function closeDrawer() {
+    $("drawerBackdrop").classList.remove("open");
+    $("briefDrawer").classList.remove("open");
+    $("briefDrawer").setAttribute("aria-hidden", "true");
+  }
+
+  function downloadBriefPdf(r) {
+    if (typeof pdfMake === "undefined") { alert("PDF engine still loading—try again."); return; }
+    const today = new Date().toISOString().slice(0, 10);
+    const addr = [r.address, r.city, r._state, r.zip].filter(Boolean).join(", ") || "—";
+    const kv = (k, v, c) => [{ text: k, fontSize: 8.5, color: "#64748B", margin: [0, 3, 0, 3] }, { text: v || "—", fontSize: 8.5, bold: true, color: c || "#141D2E", alignment: "right", margin: [0, 3, 0, 3] }];
+    const doc = {
+      pageSize: "LETTER", pageMargins: [36, 32, 36, 36], defaultStyle: { font: "Roboto", color: "#141D2E" },
+      content: [
+        { columns: [{ stack: [{ text: "SEARSMONT RISK CO.", fontSize: 14, bold: true, characterSpacing: 0.8 }, { text: "U.S. AUCTION HOUSE EXPOSURE & PLACEMENT BRIEF", fontSize: 7.5, bold: true, color: "#8C6229", characterSpacing: 1 }] }, { stack: [{ text: `GENERATED ${today}`, fontSize: 7.5, color: "#64748B", alignment: "right" }, { text: "CONFIDENTIAL • BROKER WORK PRODUCT", fontSize: 7.5, bold: true, color: "#8B3A3A", alignment: "right", margin: [0, 2, 0, 0] }] }], margin: [0, 0, 0, 10] },
+        { table: { widths: ["*"], body: [[{ fillColor: "#141D2E", margin: [14, 11, 14, 11], stack: [{ text: (r.name || r._id).toUpperCase(), fontSize: 13.5, bold: true, color: "#FFFFFF" }, { text: `${(r.city || "—").toUpperCase()}, ${r._state}  •  ${r._board}${r.state_license_num ? " #" + r.state_license_num : ""}  •  STATUS: ${r._statusLabel.toUpperCase()}`, fontSize: 8, color: "#D5B893", margin: [0, 4, 0, 0] }] }]] }, layout: "noBorders", margin: [0, 0, 0, 12] },
+        { table: { widths: ["42%", "58%"], body: [
+          kv("Regulatory Board", r._board),
+          kv("Statutory Status", r._statusLabel, r._cat === "LAPSED" ? "#8B3A3A" : "#1E6F50"),
+          kv("License # / Class", `${r.state_license_num || "—"} (${r.license_type || "—"})`),
+          kv("Expiration X-Date", r._expDate ? `${r._expDate} (${r._days}d)` : (r.renewal_window || "—"), r._cat === "LAPSED" ? "#8B3A3A" : "#141D2E"),
+          kv("Statutory Security", r._security),
+          kv("Buyer's Premium", r._bp ? `${r._bp.toFixed(1)}%` : "Unpublished"),
+          kv("FEMA Flood Zone", r.sfha_high_risk ? `${r.fema_flood_zone || "SFHA"} (High Risk)` : (r.fema_flood_zone || "Unflagged"), r.sfha_high_risk ? "#8B3A3A" : "#141D2E"),
+          kv("Direct Email / Phone", `${r.email || "—"}  |  ${r.phone || "—"}`),
+          kv("Website", r.website || "—"),
+          kv("Address", addr)
+        ] }, layout: { hLineColor: i => i === 0 ? "#141D2E" : "#E2E8F0", vLineWidth: () => 0, hLineWidth: i => i === 0 ? 1 : 0.5 }, margin: [0, 0, 0, 14] },
+        { table: { widths: ["*"], body: [[{ fillColor: "#F7F0E4", margin: [12, 10, 12, 10], stack: [{ text: '"WHY NOW:" UNDERWRITING WEDGE', fontSize: 8, bold: true, color: "#8C6229", characterSpacing: 0.6, margin: [0, 0, 0, 4] }, { text: buildWhyNow(r), fontSize: 9.2, lineHeight: 1.4 }] }]] }, layout: { hLineColor: () => "#DEC496", vLineColor: i => i === 0 ? "#B8863C" : "#DEC496", hLineWidth: () => 0.75, vLineWidth: i => i === 0 ? 3 : 0.75 } }
+      ],
+      footer: { columns: [{ text: "Searsmont Risk Co. • auction.searsmontrisk.com", fontSize: 7.2, color: "#94A3B8", margin: [36, 0, 0, 0] }, { text: "State Auctioneer Boards • FEMA NFHL • Commercial Schedules", fontSize: 7.2, color: "#94A3B8", alignment: "right", margin: [0, 0, 36, 0] }] }
+    };
+    const slug = (r.name || r._id).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
+    pdfMake.createPdf(doc).download(`Searsmont_Auction_Brief_${slug}.pdf`);
+  }
+
+  function exportCsv() {
+    if (!state.filtered.length) return;
+    const cols = ["az_id","name","city","state","zip","email","phone","website","state_reg_board","state_reg_status","state_license_num","license_type","license_exp_date","statutory_security","buyer_premium_pct","fema_flood_zone","sfha_high_risk","hazard_specialty_tag"];
+    const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = "\uFEFF" + [cols.join(","), ...state.filtered.map(r => cols.map(c => esc(r[c])).join(","))].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `searsmont_us_auctions_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  // --- Event Binding ---
+  $("searchInput").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => applyFilters(true), 120); });
+  ["stateFilter","statusFilter","xDateFilter","sortFilter"].forEach(id => $(id).addEventListener("change", () => applyFilters(true)));
+
+  const bindPill = (id, key, redCls = false) => {
+    $(id).addEventListener("click", () => {
+      state.flags[key] = !state.flags[key];
+      $(id).classList.toggle(redCls ? "active-red" : "active", state.flags[key]);
+      applyFilters(true);
+    });
+  };
+  bindPill("pillLive5", "live5");
+  bindPill("pillLapsed", "lapsed", true);
+  bindPill("pillEmail", "email");
+  bindPill("pillFlood", "flood", true);
+  bindPill("pillBp", "bp");
+
+  $("resetBtn").addEventListener("click", () => {
+    $("searchInput").value = ""; $("stateFilter").value = "ALL"; $("statusFilter").value = "ALL";
+    $("xDateFilter").value = "ALL"; $("sortFilter").value = "PRIORITY";
+    Object.keys(state.flags).forEach(k => state.flags[k] = false);
+    document.querySelectorAll(".filter-pill").forEach(p => p.classList.remove("active", "active-red"));
+    applyFilters(true);
+  });
+
+  document.querySelectorAll("[data-zoom]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const code = btn.dataset.zoom;
+      document.querySelectorAll("[data-zoom]").forEach(b => b.classList.toggle("active", b === btn));
+      if (!state.mapOpen) $("mapToggleBtn").click();
+      const preset = ZOOM_PRESETS[code];
+      if (map && preset) map.flyTo(preset.center, preset.zoom, { duration: 0.65 });
+      if (LIVE_BOARD_STATES.has(code)) {
+        $("stateFilter").value = code;
+        state.flags.live5 = false; $("pillLive5").classList.remove("active");
+      } else if (code === "LIVE5") {
+        $("stateFilter").value = "ALL";
+        state.flags.live5 = true; $("pillLive5").classList.add("active");
+      } else {
+        $("stateFilter").value = "ALL";
+        state.flags.live5 = false; $("pillLive5").classList.remove("active");
+      }
+      applyFilters(true);
+    });
+  });
+
+  $("mapToggleBtn").addEventListener("click", () => {
+    state.mapOpen = !state.mapOpen;
+    $("auctionMap").classList.toggle("collapsed", !state.mapOpen);
+    $("mapLegendBar").style.display = state.mapOpen ? "flex" : "none";
+    $("mapToggleBtn").textContent = state.mapOpen ? "Hide Map" : "Show Map";
+    if (state.mapOpen && map) setTimeout(() => { map.invalidateSize(); renderMapPins(); }, 60);
+  });
+
+  $("lockToggleBtn").addEventListener("click", () => {
+    state.previewLocked = !state.previewLocked;
+    $("lockToggleBtn").textContent = state.previewLocked ? "Return to Full View" : "Preview Locked";
+    $("lockToggleBtn").classList.toggle("btn-tan-outline", state.previewLocked);
+    renderTable(); renderMapPins();
+    if ($("briefDrawer").classList.contains("open") && state.selectedId) openDrawer(state.selectedId);
+  });
+
+  $("exportCsvBtn").addEventListener("click", exportCsv);
+
+  $("tableBody").addEventListener("click", e => {
+    const tr = e.target.closest("tr.data-row");
+    if (tr) openDrawer(tr.dataset.id);
+  });
+
+  $("drawerCloseBtn").addEventListener("click", closeDrawer);
+  $("drawerBackdrop").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+
+  $("drZoomBtn").addEventListener("click", () => {
+    const r = state.allRows.find(x => x._id === state.selectedId);
+    if (!r || !r._hasCoord || !map) return;
+    if (!state.mapOpen) $("mapToggleBtn").click();
+    closeDrawer();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    map.flyTo([Number(r.lat), Number(r.lng)], 12, { duration: 0.7 });
+  });
+
+  $("drCopyBtn").addEventListener("click", () => {
+    const r = state.allRows.find(x => x._id === state.selectedId);
+    if (!r) return;
+    const text = [
+      `AUCTION ACCOUNT BRIEF: ${r.name} (${r.city || ""}, ${r._state})`,
+      `BOARD / LICENSE: ${r._board} #${r.state_license_num || "—"} (${r.license_type || "—"}) | STATUS: ${r._statusLabel}`,
+      `X-DATE: ${r._expDate || "—"} | SECURITY: ${r._security}`,
+      `BUYER'S PREMIUM: ${r._bp ? r._bp.toFixed(1) + "%" : "—"} | FEMA FLOOD: ${r.fema_flood_zone || "Unflagged"}`,
+      `CONTACT: ${r.email || "—"} | ${r.phone || "—"} | ${r.website || "—"}`,
+      `WHY NOW: ${buildWhyNow(r)}`
+    ].join("\n");
+    navigator.clipboard.writeText(text).then(() => {
+      $("drCopyBtn").textContent = "Copied ✓";
+      setTimeout(() => { $("drCopyBtn").textContent = "Copy Brief"; }, 1800);
+    });
+  });
+
+  $("drPdfBtn").addEventListener("click", () => {
+    const r = state.allRows.find(x => x._id === state.selectedId);
+    if (r) downloadBriefPdf(r);
+  });
+
+  $("cfgSaveBtn").addEventListener("click", () => {
+    const u = $("cfgUrl").value.trim(), k = $("cfgKey").value.trim();
+    if (!u || !k) return;
+    localStorage.setItem("sr_auc_url", u);
+    localStorage.setItem("sr_auc_key", k);
+    connectAndLoad(u, k);
+  });
+
+  initMap();
+  connectAndLoad(ENV_URL, ENV_KEY);
+</script>
+</body>
 </html>
