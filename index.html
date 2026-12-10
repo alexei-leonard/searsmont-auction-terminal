@@ -272,7 +272,7 @@
     <div class="cmd-row">
       <div class="search-wrap">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <input type="text" id="searchInput" class="search-input" placeholder="Search house, city, state, license #, board, email..." autocomplete="off" />
+        <input type="text" id="searchInput" class="search-input" placeholder="Search house, city, state, license #, FFL #, board, email..." autocomplete="off" />
       </div>
       <select id="stateFilter" title="Filter by State"><option value="ALL">State: All (50)</option></select>
       <select id="statusFilter" title="Filter by Statutory Status">
@@ -303,8 +303,9 @@
     <div class="pill-row">
       <button type="button" class="filter-pill" id="pillLive5">Live Boards</button>
       <button type="button" class="filter-pill" id="pillLapsed">Lapsed Licenses Only</button>
-      <button type="button" class="filter-pill" id="pillEmail">Has Direct Email</button>
+      <button type="button" class="filter-pill" id="pillFfl">ATF FFL Holder</button>
       <button type="button" class="filter-pill" id="pillFlood">FEMA SFHA Flood Risk</button>
+      <button type="button" class="filter-pill" id="pillEmail">Has Direct Email</button>
       <button type="button" class="filter-pill" id="pillBp">Has Buyer's Premium</button>
       <button type="button" class="filter-pill reset" id="resetBtn">Reset All ✕</button>
     </div>
@@ -335,7 +336,7 @@
   </section>
 
   <p class="footnote">
-    Data sourced from primary state auctioneer regulatory boards (NCALB, TX TDLR, FL DBPR, VA DPOR, OH ODA, IL IDFPR, AL Board, AR Board, TN Board, WA DOL, ME OPOR), FEMA flood hazard layers, and published commercial auction house schedules. States without an ingested board are classified by statutory regime (State Board Queued vs. Local / No State License). Direct inquiries: <span class="mono" style="color:var(--tan);">desk@searsmontrisk.com</span>.
+    Data sourced from primary state auctioneer regulatory boards (NCALB, TX TDLR, FL DBPR, VA DPOR, OH ODA, IL IDFPR, AL Board, AR Board, TN Board, WA DOL, ME OPOR), ATF Federal Firearms Licensee listings, FEMA flood hazard layers, and published commercial auction house schedules. States without an ingested board are classified by statutory regime (State Board Queued vs. Local / No State License). Direct inquiries: <span class="mono" style="color:var(--tan);">desk@searsmontrisk.com</span>.
   </p>
 </main>
 
@@ -397,7 +398,7 @@
   const state = {
     allRows: [], filtered: [], page: 1, pageSize: 25,
     selectedId: null, previewLocked: false, mapOpen: true,
-    flags: { live5: false, lapsed: false, email: false, flood: false, bp: false }
+    flags: { live5: false, lapsed: false, ffl: false, flood: false, email: false, bp: false }
   };
 
   let sb = null, map = null, markerLayer = null, canvasRenderer = null, searchTimer = null;
@@ -454,6 +455,7 @@
     let prem = 8500;
     if (bp >= 18) prem += 4500; else if (bp >= 12) prem += 2500;
     if (r.sfha_high_risk) prem += 3200;
+    if (r.atf_ffl_match) prem += 4000;
     if (cat === "LAPSED") prem += 2000;
     if ((r.license_type || "").toUpperCase().match(/FIRM|BUSINESS|AB|ACPA/)) prem += 3000;
 
@@ -462,7 +464,7 @@
     r._board = board; r._security = security; r._expDate = expDate; r._days = daysUntil(expDate);
     r._bp = bp > 0 ? bp : null; r._prem = prem;
     r._hasCoord = Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng)) && Number(r.lat) > 18 && Number(r.lat) < 72 && Number(r.lng) > -180 && Number(r.lng) < -60;
-    r._search = [r.az_id, r.name, r.city, st, r.zip, r.email, r.phone, r.state_license_num, board, r.license_type, r.hazard_specialty_tag, lbl].filter(Boolean).join(" ").toLowerCase();
+    r._search = [r.az_id, r.name, r.city, st, r.zip, r.email, r.phone, r.state_license_num, r.atf_ffl_num, r.atf_ffl_type, board, r.license_type, r.hazard_specialty_tag, lbl].filter(Boolean).join(" ").toLowerCase();
     return r;
   }
 
@@ -470,17 +472,18 @@
     const loc = [r.city, r._state].filter(Boolean).join(", ") || "their state";
     const bpNote = r._bp ? ` Publishes a ${r._bp.toFixed(1)}% buyer's premium schedule.` : "";
     const floodNote = r.sfha_high_risk ? ` Facility sits inside a FEMA Special Flood Hazard Area (${r.fema_flood_zone || "SFHA"})—verify consigned bailee goods carry flood sublimits.` : "";
+    const fflNote = r.atf_ffl_match ? ` Verified federal ${r.atf_ffl_type || "FFL"} (#${r.atf_ffl_num || "on file"})—standard BOP/Bailee forms exclude or cap consigned firearms; requires dedicated FFL bailee & vault/alarm endorsement.` : "";
     if (r._cat === "LAPSED") {
-      return `Active commercial auction operator in ${loc} showing a LAPSED ${r._board} license (#${r.state_license_num || "on file"}${r._expDate ? `, expired ${r._expDate}` : ""}). Immediate E&O, statutory surety (${r._security}), and compliance reinstatement wedge before a consignment dispute hits.${bpNote}${floodNote}`;
+      return `Active commercial auction operator in ${loc} showing a LAPSED ${r._board} license (#${r.state_license_num || "on file"}${r._expDate ? `, expired ${r._expDate}` : ""}). Immediate E&O, statutory surety (${r._security}), and compliance reinstatement wedge before a consignment dispute hits.${bpNote}${floodNote}${fflNote}`;
     }
     if (r._cat === "ACTIVE") {
       const timing = r._expDate ? (r._days !== null && r._days >= 0 ? `renews in ${r._days} days (${r._expDate})` : `expiration logged ${r._expDate}`) : "verified active on board roster";
-      return `Verified ${r._board} licensee (${r.license_type || "Licensed"} #${r.state_license_num || "—"}) in ${loc}; license ${timing}. Anchor outreach around ${r._security}, bailee/inland marine limits for consigned property, and multi-line GL/E&O remarketing.${bpNote}${floodNote}`;
+      return `Verified ${r._board} licensee (${r.license_type || "Licensed"} #${r.state_license_num || "—"}) in ${loc}; license ${timing}. Anchor outreach around ${r._security}, bailee/inland marine limits for consigned property, and multi-line GL/E&O remarketing.${bpNote}${floodNote}${fflNote}`;
     }
     if (r._cat === "UNMATCHED_LIVE") {
-      return `Active commercial auction house in ${loc} (${r._board} jurisdiction) with no matching active record on the latest state roster. Verify whether operations run under a separate principal license, DBA, or require bond/compliance remediation.${bpNote}${floodNote}`;
+      return `Active commercial auction house in ${loc} (${r._board} jurisdiction) with no matching active record on the latest state roster. Verify whether operations run under a separate principal license, DBA, or require bond/compliance remediation.${bpNote}${floodNote}${fflNote}`;
     }
-    return `Commercial auction house operating in ${loc} (${r._statusLabel}). Lead with consigned-goods bailee coverage, inland marine transit limits, and E&O protection for high-value estate or equipment sales.${bpNote}${floodNote}`;
+    return `Commercial auction house operating in ${loc} (${r._statusLabel}). Lead with consigned-goods bailee coverage, inland marine transit limits, and E&O protection for high-value estate or equipment sales.${bpNote}${floodNote}${fflNote}`;
   }
 
   function initMap() {
@@ -519,7 +522,7 @@
       m.bindTooltip(
         `<div style="font-weight:700; color:#D5B893; margin-bottom:3px;">${escHtml(title)}</div>
          <div>${escHtml(r.city || "—")}, ${escHtml(r._state)} · <strong>${escHtml(r._statusLabel)}</strong></div>
-         <div style="color:#94A3B8; font-size:11px; margin-top:2px;">${escHtml(r._board)}${r.state_license_num ? " · #" + escHtml(r.state_license_num) : ""}${r._expDate ? " · Exp " + escHtml(r._expDate) : ""}</div>`,
+         <div style="color:#94A3B8; font-size:11px; margin-top:2px;">${escHtml(r._board)}${r.state_license_num ? " · #" + escHtml(r.state_license_num) : ""}${r._expDate ? " · Exp " + escHtml(r._expDate) : ""}${r.atf_ffl_match ? " · ATF FFL" : ""}</div>`,
         { direction: "top", offset: [0, -5], className: "sr-tooltip" }
       );
       m.on("click", () => openDrawer(r._id));
@@ -581,8 +584,9 @@
       if (stFilter !== "ALL" && r._state !== stFilter) continue;
       if (state.flags.live5 && !LIVE_BOARD_STATES.has(r._state)) continue;
       if (state.flags.lapsed && r._cat !== "LAPSED") continue;
-      if (state.flags.email && !(r.email && r.email.trim())) continue;
+      if (state.flags.ffl && !r.atf_ffl_match) continue;
       if (state.flags.flood && !r.sfha_high_risk) continue;
+      if (state.flags.email && !(r.email && r.email.trim())) continue;
       if (state.flags.bp && !r._bp) continue;
 
       if (statFilter === "LIVE_BOARDS" && !LIVE_BOARD_STATES.has(r._state)) continue;
@@ -659,6 +663,7 @@
   function triggersHtml(r) {
     const out = [];
     if (r._cat === "LAPSED") out.push(`<span class="tp tp-red">COMPLIANCE GAP</span>`);
+    if (r.atf_ffl_match) out.push(`<span class="tp tp-red">ATF FFL · ${escHtml((r.atf_ffl_type || "FFL").slice(0, 14))}</span>`);
     if (r.sfha_high_risk) out.push(`<span class="tp tp-red">SFHA FLOOD${r.fema_flood_zone ? " · " + escHtml(r.fema_flood_zone) : ""}</span>`);
     if (r.email && r.email.trim()) out.push(`<span class="tp tp-purple">DIRECT EMAIL</span>`);
     if ((r.license_type || "").toUpperCase().match(/FIRM|BUSINESS|AB|ACPA/)) out.push(`<span class="tp tp-blue">FIRM LICENSE</span>`);
@@ -779,6 +784,7 @@
           <div><div class="dr-k">Buyer's Premium</div><div class="dr-v mono" style="color:var(--tan);">${r._bp ? r._bp.toFixed(1) + "%" : "Unpublished"}</div></div>
           <div><div class="dr-k">Exposure Class</div><div class="dr-v">${escHtml(r.hazard_specialty_tag || "General Estate / Personal Property")}</div></div>
           <div><div class="dr-k">FEMA Flood Zone</div><div class="dr-v" style="color:${r.sfha_high_risk ? "var(--rose)" : "var(--ink)"};">${escHtml(r.fema_flood_zone || "Unflagged")}${r.sfha_high_risk ? " (SFHA High Risk)" : ""}</div></div>
+          <div><div class="dr-k">ATF Federal Firearms</div><div class="dr-v mono" style="color:${r.atf_ffl_match ? "var(--rose)" : "var(--ink)"};">${r.atf_ffl_match ? `${escHtml(r.atf_ffl_type || "FFL")} (#${escHtml(r.atf_ffl_num || "—")})` : "Unflagged"}</div></div>
           <div><div class="dr-k">Est. Annual Comm (12%)</div><div class="dr-v mono" style="color:var(--tan);">${fmtCompact(r._prem * 0.12)}</div></div>
         </div>
       </div>
@@ -830,13 +836,14 @@
           kv("Statutory Security", r._security),
           kv("Buyer's Premium", r._bp ? `${r._bp.toFixed(1)}%` : "Unpublished"),
           kv("FEMA Flood Zone", r.sfha_high_risk ? `${r.fema_flood_zone || "SFHA"} (High Risk)` : (r.fema_flood_zone || "Unflagged"), r.sfha_high_risk ? "#8B3A3A" : "#141D2E"),
+          kv("ATF Federal Firearms", r.atf_ffl_match ? `${r.atf_ffl_type || "FFL"} (#${r.atf_ffl_num || "—"})` : "Unflagged", r.atf_ffl_match ? "#8B3A3A" : "#141D2E"),
           kv("Direct Email / Phone", `${r.email || "—"}  |  ${r.phone || "—"}`),
           kv("Website", r.website || "—"),
           kv("Address", addr)
         ] }, layout: { hLineColor: i => i === 0 ? "#141D2E" : "#E2E8F0", vLineWidth: () => 0, hLineWidth: i => i === 0 ? 1 : 0.5 }, margin: [0, 0, 0, 14] },
         { table: { widths: ["*"], body: [[{ fillColor: "#F7F0E4", margin: [12, 10, 12, 10], stack: [{ text: '"WHY NOW:" UNDERWRITING WEDGE', fontSize: 8, bold: true, color: "#8C6229", characterSpacing: 0.6, margin: [0, 0, 0, 4] }, { text: buildWhyNow(r), fontSize: 9.2, lineHeight: 1.4 }] }]] }, layout: { hLineColor: () => "#DEC496", vLineColor: i => i === 0 ? "#B8863C" : "#DEC496", hLineWidth: () => 0.75, vLineWidth: i => i === 0 ? 3 : 0.75 } }
       ],
-      footer: { columns: [{ text: "Searsmont Risk Co. • auction.searsmontrisk.com", fontSize: 7.2, color: "#94A3B8", margin: [36, 0, 0, 0] }, { text: "State Auctioneer Boards • FEMA NFHL • Commercial Schedules", fontSize: 7.2, color: "#94A3B8", alignment: "right", margin: [0, 0, 36, 0] }] }
+      footer: { columns: [{ text: "Searsmont Risk Co. • auction.searsmontrisk.com", fontSize: 7.2, color: "#94A3B8", margin: [36, 0, 0, 0] }, { text: "State Auctioneer Boards • ATF FFL • FEMA NFHL • Commercial Schedules", fontSize: 7.2, color: "#94A3B8", alignment: "right", margin: [0, 0, 36, 0] }] }
     };
     const slug = (r.name || r._id).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
     pdfMake.createPdf(doc).download(`Searsmont_Auction_Brief_${slug}.pdf`);
@@ -844,7 +851,7 @@
 
   function exportCsv() {
     if (!state.filtered.length) return;
-    const cols = ["az_id","name","city","state","zip","email","phone","website","state_reg_board","state_reg_status","state_license_num","license_type","license_exp_date","statutory_security","buyer_premium_pct","fema_flood_zone","sfha_high_risk","hazard_specialty_tag"];
+    const cols = ["az_id","name","city","state","zip","email","phone","website","state_reg_board","state_reg_status","state_license_num","license_type","license_exp_date","statutory_security","buyer_premium_pct","fema_flood_zone","sfha_high_risk","atf_ffl_match","atf_ffl_num","atf_ffl_type","hazard_specialty_tag"];
     const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const csv = "\uFEFF" + [cols.join(","), ...state.filtered.map(r => cols.map(c => esc(r[c])).join(","))].join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -866,8 +873,9 @@
   };
   bindPill("pillLive5", "live5");
   bindPill("pillLapsed", "lapsed", true);
-  bindPill("pillEmail", "email");
+  bindPill("pillFfl", "ffl", true);
   bindPill("pillFlood", "flood", true);
+  bindPill("pillEmail", "email");
   bindPill("pillBp", "bp");
 
   $("resetBtn").addEventListener("click", () => {
@@ -921,7 +929,7 @@
       `AUCTION ACCOUNT BRIEF: ${r.name} (${r.city || ""}, ${r._state})`,
       `BOARD / LICENSE: ${r._board} #${r.state_license_num || "—"} (${r.license_type || "—"}) | STATUS: ${r._statusLabel}`,
       `X-DATE: ${r._expDate || "—"} | SECURITY: ${r._security}`,
-      `BUYER'S PREMIUM: ${r._bp ? r._bp.toFixed(1) + "%" : "—"} | FEMA FLOOD: ${r.fema_flood_zone || "Unflagged"}`,
+      `BUYER'S PREMIUM: ${r._bp ? r._bp.toFixed(1) + "%" : "—"} | FEMA FLOOD: ${r.fema_flood_zone || "Unflagged"} | ATF FFL: ${r.atf_ffl_match ? r.atf_ffl_num : "Unflagged"}`,
       `CONTACT: ${r.email || "—"} | ${r.phone || "—"} | ${r.website || "—"}`,
       `WHY NOW: ${buildWhyNow(r)}`
     ].join("\n");
