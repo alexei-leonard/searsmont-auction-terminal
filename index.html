@@ -444,6 +444,8 @@
   const normUrl = u => { const s = String(u || "").trim(); return !s ? "" : (/^https?:\/\//i.test(s) ? s : `https://${s}`); };
 
   function classifyRow(r) {
+    r.zip = String(r.zip ?? "").replace(/\.0$/, "");
+    r.state_license_num = String(r.state_license_num ?? "").replace(/\.0$/, "");
     const st = (r.state || "").trim().toUpperCase();
     const statUp = (r.state_reg_status || "").trim().toUpperCase();
     const hasLic = Boolean((r.state_license_num || "").trim());
