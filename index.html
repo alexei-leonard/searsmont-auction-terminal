@@ -44,8 +44,6 @@
   .brand-name { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--tan); }
   .brand-sub { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); margin-top: 2px; }
   .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .live-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(52, 211, 153, 0.10); border: 1px solid rgba(52, 211, 153, 0.30); color: #6EE7B7; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; }
-  .live-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 13px; border-radius: 5px; font-size: 12px; font-weight: 600; font-family: inherit; text-decoration: none; cursor: pointer; border: 1px solid var(--border-strong); background: transparent; color: var(--ink); transition: all 0.15s ease; white-space: nowrap; }
   .btn:hover:not(:disabled) { border-color: var(--tan); color: var(--tan); }
@@ -152,7 +150,6 @@
   .xd-future .xd-date { color: var(--urg-future); font-weight: 500; }
   .xd-future .xd-days { color: var(--urg-future); }
 
-  /* Slide-Out Account Brief Drawer */
   .drawer-backdrop { display: none; position: fixed; inset: 0; z-index: 190; background: rgba(10, 15, 26, 0.52); backdrop-filter: blur(2px); }
   .drawer-backdrop.open { display: block; }
   .brief-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 200; background: var(--bg); border-left: 1px solid rgba(213, 184, 147, 0.40); box-shadow: -20px 0 60px rgba(0, 0, 0, 0.65); transform: translateX(100%); transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); display: flex; flex-direction: column; }
@@ -201,7 +198,6 @@
       </div>
     </a>
     <div class="nav-actions">
-      <span class="live-chip">7 LIVE BOARDS · NC · TX · FL · VA · OH · IL · AL</span>
       <button type="button" class="btn" id="lockToggleBtn" title="Preview how public visitors see locked records">Preview Locked</button>
       <button type="button" class="btn btn-tan-outline" id="exportCsvBtn">↓ Export CSV</button>
       <a href="mailto:desk@searsmontrisk.com?subject=Searsmont%20Risk%20Co.%20%E2%80%94%20Auction%20Index%20Access" class="btn btn-primary">Request Access</a>
@@ -257,15 +253,6 @@
         <span class="map-sub">· Zoom freely &amp; click any pin to open Account Brief</span>
       </div>
       <div class="map-controls">
-        <button type="button" class="map-btn active" data-zoom="US">All U.S.</button>
-        <button type="button" class="map-btn" data-zoom="LIVE5">Live 5 Boards</button>
-        <button type="button" class="map-btn" data-zoom="OH">OH</button>
-        <button type="button" class="map-btn" data-zoom="NC">NC</button>
-        <button type="button" class="map-btn" data-zoom="VA">VA</button>
-        <button type="button" class="map-btn" data-zoom="FL">FL</button>
-        <button type="button" class="map-btn" data-zoom="TX">TX</button>
-        <button type="button" class="map-btn" data-zoom="IL">IL</button>
-        <button type="button" class="map-btn" data-zoom="AL">AL</button>
         <button type="button" class="map-btn" id="mapToggleBtn">Hide Map</button>
       </div>
     </div>
@@ -290,12 +277,12 @@
       <select id="stateFilter" title="Filter by State"><option value="ALL">State: All (50)</option></select>
       <select id="statusFilter" title="Filter by Statutory Status">
         <option value="ALL">Status: All Statutory</option>
-        <option value="LIVE_BOARDS">Live 7 Boards Only (NC/TX/FL/VA/OH/IL/AL)</option>
+        <option value="LIVE_BOARDS">Live 11 Boards Only (NC/TX/FL/VA/OH/IL/AL/AR/TN/WA/ME)</option>
         <option value="VERIFIED">Verified Matched (Active + Lapsed)</option>
         <option value="ACTIVE">Active Licensed</option>
         <option value="LAPSED">Lapsed / Expired (Compliance Wedge)</option>
         <option value="UNMATCHED_LIVE">Unmatched in Live Board State</option>
-        <option value="QUEUED">State Board Queued (Wave 3+)</option>
+        <option value="QUEUED">State Board Queued</option>
         <option value="UNREG">Local / No State Board</option>
       </select>
       <select id="xDateFilter" title="Filter by License Expiration Window">
@@ -314,7 +301,7 @@
       </select>
     </div>
     <div class="pill-row">
-      <button type="button" class="filter-pill" id="pillLive5">Live 5 Boards</button>
+      <button type="button" class="filter-pill" id="pillLive5">Live Boards</button>
       <button type="button" class="filter-pill" id="pillLapsed">Lapsed Licenses Only</button>
       <button type="button" class="filter-pill" id="pillEmail">Has Direct Email</button>
       <button type="button" class="filter-pill" id="pillFlood">FEMA SFHA Flood Risk</button>
@@ -348,7 +335,7 @@
   </section>
 
   <p class="footnote">
-    Data sourced from primary state auctioneer regulatory boards (NCALB, TX TDLR, FL DBPR, VA DPOR, OH ODA), FEMA flood hazard layers, and published commercial auction house schedules. States without an ingested board are classified by statutory regime (State Board Queued vs. Local / No State License). Direct inquiries: <span class="mono" style="color:var(--tan);">desk@searsmontrisk.com</span>.
+    Data sourced from primary state auctioneer regulatory boards (NCALB, TX TDLR, FL DBPR, VA DPOR, OH ODA, IL IDFPR, AL Board, AR Board, TN Board, WA DOL, ME OPOR), FEMA flood hazard layers, and published commercial auction house schedules. States without an ingested board are classified by statutory regime (State Board Queued vs. Local / No State License). Direct inquiries: <span class="mono" style="color:var(--tan);">desk@searsmontrisk.com</span>.
   </p>
 </main>
 
@@ -374,7 +361,6 @@
 </aside>
 
 <script type="module">
-  // Direct import.meta.env references so Vite statically injects Vercel env vars at build time
   let ENV_URL = "";
   let ENV_KEY = "";
   try { ENV_URL = import.meta.env.VITE_SUPABASE_URL || ""; } catch {}
@@ -382,41 +368,31 @@
   ENV_URL = (ENV_URL || localStorage.getItem("sr_auc_url") || "").trim();
   ENV_KEY = (ENV_KEY || localStorage.getItem("sr_auc_key") || "").trim();
 
-  const LIVE_BOARD_STATES = new Set(["NC", "TX", "FL", "VA", "OH", "IL", "AL"]);
-const QUEUED_BOARD_STATES = new Set(["AR","CA","GA","IN","KY","LA","ME","MA","MS","NH","ND","PA","SC","TN","VT","WA","WV","WI"]);
-const LOCAL_ONLY_STATES = new Set(["MN","MO","NE","SD","UT","WY"]);
+  const LIVE_BOARD_STATES = new Set(["NC", "TX", "FL", "VA", "OH", "IL", "AL", "AR", "TN", "WA", "ME"]);
+  const QUEUED_BOARD_STATES = new Set(["CA","GA","IN","KY","LA","MA","MS","NH","ND","PA","SC","VT","WV","WI"]);
+  const LOCAL_ONLY_STATES = new Set(["MN","MO","NE","SD","UT","WY"]);
 
-const BOARD_NOTES = {
-  NC: { board: "NCALB", sec: "NCALB Recovery Fund + Trust Acct" },
-  TX: { board: "TX TDLR", sec: "TX Recovery Fund ($100K/sale) + Trust Acct" },
-  FL: { board: "FL DBPR", sec: "FL Recovery Fund ($100K) + Escrow" },
-  VA: { board: "VA DPOR", sec: "VA $10K Surety Bond (2-yr) + Escrow" },
-  OH: { board: "OH ODA", sec: "OH $25K Surety Bond (3-yr) / Recovery Fund" },
-  IL: { board: "IL IDFPR", sec: "IL Escrow Acct Req (No Bond/Fund · 225 ILCS 407)" },
-  AL: { board: "AL Board", sec: "AL Statutory Bond / Trust Req (Ala. Code § 34-4)" },
-  WA: { board: "WA DOL (Queued)", sec: "WA $5K–$25K Tiered Bond" },
-  CA: { board: "CA SOS Bond (Queued)", sec: "CA $20K Surety Bond (2-yr)" },
-  PA: { board: "PA Board (Queued)", sec: "PA $5K Surety Bond" },
-  WV: { board: "WV Dept Ag (Queued)", sec: "WV $25K Surety Bond" },
-  IN: { board: "IN Board (Queued)", sec: "IN Statutory Bond / Fund" },
-  KY: { board: "KY Board (Queued)", sec: "KY Statutory Bond / Fund" },
-  LA: { board: "LA Board (Queued)", sec: "LA $10K Surety Bond" },
-  ME: { board: "ME Board (Queued)", sec: "ME $10K Surety Bond" },
-  MA: { board: "MA State (Queued)", sec: "MA $10K Surety Bond" },
-  MS: { board: "MS Comm (Queued)", sec: "MS $10K Surety Bond" }
-};
-
-const ZOOM_PRESETS = {
-  US: { center: [38.5, -96.0], zoom: 4 },
-  LIVE5: { center: [35.2, -87.0], zoom: 5 },
-  OH: { center: [40.3, -82.8], zoom: 7 },
-  NC: { center: [35.5, -79.4], zoom: 7 },
-  VA: { center: [37.5, -79.0], zoom: 7 },
-  FL: { center: [28.0, -82.0], zoom: 6 },
-  TX: { center: [31.2, -99.3], zoom: 6 },
-  IL: { center: [40.0, -89.2], zoom: 7 },
-  AL: { center: [32.7, -86.8], zoom: 7 }
-};
+  const BOARD_NOTES = {
+    NC: { board: "NCALB", sec: "NCALB Recovery Fund + Trust Acct" },
+    TX: { board: "TX TDLR", sec: "TX Recovery Fund ($100K/sale) + Trust Acct" },
+    FL: { board: "FL DBPR", sec: "FL Recovery Fund ($100K) + Escrow" },
+    VA: { board: "VA DPOR", sec: "VA $10K Surety Bond (2-yr) + Escrow" },
+    OH: { board: "OH ODA", sec: "OH $25K Surety Bond (3-yr) / Recovery Fund" },
+    IL: { board: "IL IDFPR", sec: "IL Escrow Acct Req (No Bond/Fund · 225 ILCS 407)" },
+    AL: { board: "AL Board", sec: "AL Statutory Bond / Trust Req (Ala. Code § 34-4)" },
+    AR: { board: "AR Board", sec: "AR Auctioneers Licensing Board" },
+    TN: { board: "TN Board", sec: "TN Auctioneer Commission" },
+    WA: { board: "WA DOL", sec: "WA $5K–$25K Tiered Bond" },
+    ME: { board: "ME OPOR", sec: "ME $10K Surety Bond & Mar 31 Annual Renewal (32 M.R.S. § 292)" },
+    CA: { board: "CA SOS Bond (Queued)", sec: "CA $20K Surety Bond (2-yr)" },
+    PA: { board: "PA Board (Queued)", sec: "PA $5K Surety Bond" },
+    WV: { board: "WV Dept Ag (Queued)", sec: "WV $25K Surety Bond" },
+    IN: { board: "IN Board (Queued)", sec: "IN Statutory Bond / Fund" },
+    KY: { board: "KY Board (Queued)", sec: "KY Statutory Bond / Fund" },
+    LA: { board: "LA Board (Queued)", sec: "LA $10K Surety Bond" },
+    MA: { board: "MA State (Queued)", sec: "MA $10K Surety Bond" },
+    MS: { board: "MS Comm (Queued)", sec: "MS $10K Surety Bond" }
+  };
 
   const state = {
     allRows: [], filtered: [], page: 1, pageSize: 25,
@@ -510,7 +486,7 @@ const ZOOM_PRESETS = {
   function initMap() {
     if (map) return;
     canvasRenderer = L.canvas({ padding: 0.5 });
-    map = L.map("auctionMap", { center: ZOOM_PRESETS.US.center, zoom: ZOOM_PRESETS.US.zoom, minZoom: 3, maxZoom: 18, zoomControl: true, preferCanvas: true });
+    map = L.map("auctionMap", { center: [38.5, -96.0], zoom: 4, minZoom: 3, maxZoom: 18, zoomControl: true, preferCanvas: true });
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       attribution: "&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors",
       maxZoom: 16
@@ -662,7 +638,7 @@ const ZOOM_PRESETS = {
     $("kpiTotal").textContent = rows.length.toLocaleString();
     $("kpiTotalSub").textContent = `${emailPct}% direct email • ${coordCnt.toLocaleString()} geocoded`;
     $("kpiVerified").textContent = verified.toLocaleString();
-    $("kpiVerifiedSub").textContent = `${active.toLocaleString()} active • ${lapsed.toLocaleString()} lapsed (5 boards)`;
+    $("kpiVerifiedSub").textContent = `${active.toLocaleString()} active • ${lapsed.toLocaleString()} lapsed (11 boards)`;
     $("kpiLapsed").textContent = lapsed.toLocaleString();
     $("kpiLapsedSub").textContent = `+ ${unmatchedLive.toLocaleString()} unmatched in live board states`;
     $("kpiBp").textContent = bpCnt ? `${(bpSum / bpCnt).toFixed(1)}%` : "—";
@@ -770,7 +746,6 @@ const ZOOM_PRESETS = {
     renderPager($("bottomPager"), total, start, end, totalPages, true);
   }
 
-  // --- Slide-Out Account Brief Drawer ---
   function openDrawer(id) {
     const r = state.allRows.find(x => x._id === id);
     if (!r) return;
@@ -879,7 +854,6 @@ const ZOOM_PRESETS = {
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   }
 
-  // --- Event Binding ---
   $("searchInput").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => applyFilters(true), 120); });
   ["stateFilter","statusFilter","xDateFilter","sortFilter"].forEach(id => $(id).addEventListener("change", () => applyFilters(true)));
 
@@ -902,27 +876,6 @@ const ZOOM_PRESETS = {
     Object.keys(state.flags).forEach(k => state.flags[k] = false);
     document.querySelectorAll(".filter-pill").forEach(p => p.classList.remove("active", "active-red"));
     applyFilters(true);
-  });
-
-  document.querySelectorAll("[data-zoom]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const code = btn.dataset.zoom;
-      document.querySelectorAll("[data-zoom]").forEach(b => b.classList.toggle("active", b === btn));
-      if (!state.mapOpen) $("mapToggleBtn").click();
-      const preset = ZOOM_PRESETS[code];
-      if (map && preset) map.flyTo(preset.center, preset.zoom, { duration: 0.65 });
-      if (LIVE_BOARD_STATES.has(code)) {
-        $("stateFilter").value = code;
-        state.flags.live5 = false; $("pillLive5").classList.remove("active");
-      } else if (code === "LIVE5") {
-        $("stateFilter").value = "ALL";
-        state.flags.live5 = true; $("pillLive5").classList.add("active");
-      } else {
-        $("stateFilter").value = "ALL";
-        state.flags.live5 = false; $("pillLive5").classList.remove("active");
-      }
-      applyFilters(true);
-    });
   });
 
   $("mapToggleBtn").addEventListener("click", () => {
