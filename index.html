@@ -511,6 +511,8 @@
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16
     }).addTo(map);
+    markerLayer = L.layerGroup().addTo(map);
+  }
 
   function pinStyle(r) {
     if (r._cat === "LAPSED") return { color: "#F3B3B3", fillColor: "#E8836B", radius: 6.5, fillOpacity: 0.95, weight: 1.5 };
