@@ -54,6 +54,30 @@
   .btn-primary:hover:not(:disabled) { background: var(--tan-hover); border-color: var(--tan-hover); color: var(--bg); }
 
   .wrap { max-width: 1380px; margin: 0 auto; padding: 18px 24px 64px; }
+  /* Editorial Hero Title Block (Matches Contractors & Aviation) */
+  .hero-header { margin-bottom: 18px; }
+  .hero-title {
+    margin: 0 0 8px;
+    font-size: clamp(26px, 3.2vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: #F8FAFC;
+  }
+  .hero-title em {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    color: var(--rose);
+    margin-left: 4px;
+  }
+  .hero-desc {
+    margin: 0;
+    max-width: 780px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-muted);
+  }
 
   .kpi-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
   .kpi { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 7px; padding: 12px 15px; }
@@ -217,7 +241,12 @@
       <button type="button" class="btn btn-primary" id="cfgSaveBtn">Connect &amp; Load</button>
     </div>
   </section>
-
+<section class="hero-header">
+    <h1 class="hero-title">U.S. Commercial Auction &amp; Bailee<em>Index</em></h1>
+    <p class="hero-desc">
+      50-state commercial auction houses cross-matched across 11 live state licensing boards, statutory bonds, ATF FFLs, FMCSA motor carriers, USDA Packers &amp; Stockyards bonds, regional grain basis stress, and FEMA flood zones.
+    </p>
+  </section>
   <section class="kpi-strip">
     <div class="kpi">
       <div class="kpi-label">Tracked Auction Houses</div>
