@@ -79,8 +79,8 @@
     color: var(--ink-muted);
   }
 
-  .kpi-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
-  .kpi { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 7px; padding: 12px 15px; }
+  .kpi-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 7px; padding: 11px 13px; min-width: 0; }
   .kpi-accent { background: rgba(213, 184, 147, 0.11); border-color: var(--tan); }
   .kpi-alert { background: rgba(122, 35, 41, 0.22); border-color: rgba(232, 131, 107, 0.45); }
   .kpi-label { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 4px; }
@@ -198,6 +198,22 @@
   .config-row input { flex: 1 1 240px; padding: 8px 10px; border-radius: 5px; background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink); font-size: 12px; font-family: 'IBM Plex Mono', monospace; }
   .footnote { margin-top: 18px; font-size: 11.5px; color: var(--ink-muted); line-height: 1.6; }
 
+  .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 260; background: rgba(10, 15, 26, 0.72); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal-card { width: min(410px, 100%); background: var(--bg-elevated); border: 1px solid rgba(213, 184, 147, 0.42); border-radius: 9px; padding: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .modal-eyebrow { font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tan); }
+  .modal-title { margin: 0 0 6px; font-size: 18px; color: #fff; }
+  .modal-desc { margin: 0 0 14px; font-size: 12.5px; line-height: 1.5; color: var(--ink-muted); }
+  .modal-err { display: none; margin-bottom: 12px; padding: 9px 11px; border-radius: 5px; background: var(--tp-red-bg); border: 1px solid var(--tp-red-bd); color: var(--tp-red); font-size: 12px; }
+  .modal-err.show { display: block; }
+  .modal-form { display: grid; gap: 10px; }
+  .modal-form input { width: 100%; padding: 9px 12px; border-radius: 5px; background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink); font-size: 13px; font-family: inherit; outline: none; }
+  .modal-form input:focus { border-color: var(--tan); }
+  .auth-chip { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+  .auth-chip.locked { background: var(--tp-red-bg); color: var(--tp-red); border: 1px solid var(--tp-red-bd); }
+  .auth-chip.unlocked { background: var(--tp-green-bg); color: var(--tp-green); border: 1px solid var(--tp-green-bd); }
+
   @media (max-width: 1080px) { .kpi-strip { grid-template-columns: repeat(3, 1fr); } }
   @media (max-width: 720px) { .topbar, .wrap { padding-left: 14px; padding-right: 14px; } .kpi-strip { grid-template-columns: 1fr 1fr; } #auctionMap { height: 320px; } }
   @media (max-width: 480px) { .kpi-strip { grid-template-columns: 1fr; } }
@@ -222,27 +238,28 @@
       </div>
     </a>
     <div class="nav-actions">
-      <button type="button" class="btn" id="lockToggleBtn" title="Preview how public visitors see locked records">Preview Locked</button>
-      <button type="button" class="btn btn-tan-outline" id="exportCsvBtn">↓ Export CSV</button>
-      <a href="mailto:searsmontrisk@gmail.com?subject=Searsmont%20Risk%20Co.%20%E2%80%94%20Auction%20Index%20Access" class="btn btn-primary">Request Access</a>
+      <span class="auth-chip locked" id="authStatusChip">Masked Teaser</span>
+      <button type="button" class="btn btn-tan-outline" id="exportCsvBtn">Sign in to Export</button>
+      <button type="button" class="btn btn-primary" id="authBtn">Broker Login</button>
+      <a href="mailto:searsmontrisk@gmail.com?subject=Searsmont%20Risk%20Co.%20%E2%80%94%20Auction%20Index%20Access" class="btn" id="reqAccessBtn">Request Access</a>
     </div>
   </div>
 </header>
 
 <main class="wrap">
   <section class="config-box" id="configBox">
-    <div class="mono" style="font-size:11px; color:#F3B3B3; font-weight:600;">SUPABASE CONNECTION REQUIRED</div>
+    <div class="mono" style="font-size:11px; color:#F3B3B3; font-weight:600;">DATA FEED CONFIGURATION REQUIRED</div>
     <div style="font-size:12.5px; color:var(--ink-muted); margin-top:4px;">
-      <code>VITE_SUPABASE_URL</code> or <code>VITE_SUPABASE_ANON_KEY</code> was not detected. Paste them below to connect (saved in browser localStorage):
+      Live registry endpoint credentials were not detected in this environment. Paste connection settings below to load:
     </div>
     <div class="config-row">
-      <input type="text" id="cfgUrl" placeholder="https://your-project.supabase.co" />
-      <input type="text" id="cfgKey" placeholder="Supabase publishable / anon key" />
+      <input type="text" id="cfgUrl" placeholder="https://your-endpoint" />
+      <input type="text" id="cfgKey" placeholder="Publishable API key" />
       <button type="button" class="btn btn-primary" id="cfgSaveBtn">Connect &amp; Load</button>
     </div>
   </section>
 <section class="hero-header">
-    <h1 class="hero-title">U.S. Commercial Auction &amp; Bailee<em>Index</em></h1>
+    <h1 class="hero-title">U.S. Commercial Auction &amp; Bailee <em>Index</em></h1>
     <p class="hero-desc">
       50-state commercial auction houses cross-matched across 11 live state licensing boards, statutory bonds, ATF FFLs, FMCSA motor carriers, USDA Packers &amp; Stockyards bonds, regional grain basis stress, and FEMA flood zones.
     </p>
@@ -251,7 +268,7 @@
     <div class="kpi">
       <div class="kpi-label">Tracked Auction Houses</div>
       <div class="kpi-val" id="kpiTotal">—</div>
-      <div class="kpi-micro" id="kpiTotalSub">Loading auctions.houses…</div>
+      <div class="kpi-micro" id="kpiTotalSub">Syncing national registry…</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">Statutory Verified</div>
@@ -362,7 +379,7 @@
           </tr>
         </thead>
         <tbody id="tableBody">
-          <tr><td colspan="7" class="mono" style="text-align:center; padding:44px; color:var(--ink-muted);">Connecting to Supabase <code>auctions.houses</code>…</td></tr>
+          <tr><td colspan="7" class="mono" style="text-align:center; padding:44px; color:var(--ink-muted);">Loading U.S. auction house registry…</td></tr>
         </tbody>
       </table>
     </div>
@@ -394,6 +411,24 @@
     <button type="button" class="btn btn-primary" id="drPdfBtn">↓ Placement Brief PDF</button>
   </div>
 </aside>
+
+<!-- Broker Login Modal -->
+<div class="modal-backdrop" id="loginModal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+    <div class="modal-head">
+      <span class="modal-eyebrow">Broker Desk Access</span>
+      <button type="button" class="drawer-close" id="loginCloseBtn" aria-label="Close Login">✕</button>
+    </div>
+    <h2 class="modal-title" id="loginModalTitle">Sign in to Unlock Auction Index</h2>
+    <p class="modal-desc">Unmasks legal auction house names, direct emails &amp; phones, full license/FFL/USDOT numbers, CSV export, and PDF Placement Briefs.</p>
+    <div class="modal-err" id="loginErr"></div>
+    <form class="modal-form" id="loginForm">
+      <input type="email" id="loginEmail" placeholder="Broker email" autocomplete="email" required />
+      <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password" required />
+      <button type="submit" class="btn btn-primary" id="loginSubmitBtn" style="width:100%; padding:10px;">Unlock Full Desk</button>
+    </form>
+  </div>
+</div>
 
 <script type="module">
   let ENV_URL = "";
@@ -431,12 +466,20 @@
 
   const state = {
     allRows: [], filtered: [], page: 1, pageSize: 25,
-    selectedId: null, previewLocked: false, mapOpen: true,
+    selectedId: null, isAuthenticated: false, userEmail: "", mapOpen: true,
     flags: { multi: false, live5: false, lapsed: false, re: false, dot: false, usda: false, ag: false, ffl: false, flood: false, email: false, bp: false }
   };
 
-  let sb = null, map = null, markerLayer = null, canvasRenderer = null, searchTimer = null;
+  let sb = null, authSub = null, loadSeq = 0, map = null, markerLayer = null, canvasRenderer = null, searchTimer = null;
   const $ = id => document.getElementById(id);
+
+  function formatDaysTag(days, cat, verbose = false) {
+    if (days === null || days === undefined) return cat === "LAPSED" ? "Lapsed" : "";
+    if (days < -365) return verbose ? `Expired >1 yr (${Math.abs(days).toLocaleString()}d ago)` : "Expired >1 yr";
+    if (days < 0) return verbose ? `Lapsed (${Math.abs(days).toLocaleString()}d ago)` : "Lapsed";
+    if (days === 0) return verbose ? "Expires today" : "Today";
+    return verbose ? `${days.toLocaleString()}d remaining` : `${days.toLocaleString()}d`;
+  }
 
   function syncTopbar() {
     document.documentElement.style.setProperty("--topbar-h", `${$("topbar")?.offsetHeight || 64}px`);
@@ -473,14 +516,24 @@
     return cleaned;
   };
 
-  function classifyRow(r) {
-    r.zip = String(r.zip ?? "").replace(/\.0$/, "");
-    r.state_license_num = String(r.state_license_num ?? "").replace(/\.0$/, "");
-    r.fmcsa_dot_num = String(r.fmcsa_dot_num ?? "").replace(/\.0$/, "");
-    r.phone = formatPhone(r.phone);
+  function classifyRow(r, isAuthenticated) {
+    r._auth = isAuthenticated;
+    r.zip = isAuthenticated
+      ? String(r.zip ?? "").replace(/\.0$/, "")
+      : String(r.zip_prefix ?? "").trim();
+    r.state_license_num = isAuthenticated
+      ? String(r.state_license_num ?? "").replace(/\.0$/, "")
+      : String(r.masked_license_num ?? "").trim();
+    r.fmcsa_dot_num = isAuthenticated ? String(r.fmcsa_dot_num ?? "").replace(/\.0$/, "") : "";
+    r.atf_ffl_num = isAuthenticated ? String(r.atf_ffl_num ?? "").trim() : "";
+    r.phone = isAuthenticated ? formatPhone(r.phone) : "";
+    r.email = isAuthenticated ? String(r.email ?? "").trim() : "";
+    r.website = isAuthenticated ? String(r.website ?? "").trim() : "";
+    r.address = isAuthenticated ? String(r.address ?? "").trim() : "";
     const st = (r.state || "").trim().toUpperCase();
     const statUp = (r.state_reg_status || "").trim().toUpperCase();
-    const hasLic = Boolean((r.state_license_num || "").trim());
+    const hasLic = isAuthenticated ? Boolean((r.state_license_num || "").trim()) : Boolean(r.has_license_num || r.masked_license_num);
+    const hasEmail = isAuthenticated ? Boolean(r.email) : Boolean(r.has_email);
 
     let cat = "UNREG", lbl = "No State Board", prio = 5;
     if (statUp.includes("LAPSE") || statUp.includes("EXPIRE") || statUp.includes("INACTIVE") || statUp.includes("SUSPEND")) {
@@ -506,7 +559,7 @@
     const expDate = r.license_exp_date ? String(r.license_exp_date).slice(0, 10) : null;
     const bp = Number(r.buyer_premium_pct || 0);
     const isFirm = Boolean((r.license_type || "").toUpperCase().match(/FIRM|BUSINESS|AB|ACPA/));
-    const isRe = Boolean(r.real_estate_brokerage) || /\b(realty|real estate|realtor|farmland|land|properties|brokerage)\b/i.test(`${r.name || ""} ${r.hazard_specialty_tag || ""}`);
+    const isRe = Boolean(r.real_estate_brokerage) || (isAuthenticated && /\b(realty|real estate|realtor|farmland|land|properties|brokerage)\b/i.test(`${r.name || ""} ${r.hazard_specialty_tag || ""}`));
     const isDot = Boolean(r.fmcsa_match);
     const pu = Number(r.fmcsa_power_units || 0);
     const dr = Number(r.fmcsa_drivers || 0);
@@ -535,7 +588,9 @@
     if (cat === "LAPSED") prem += 2000;
     if (isFirm) prem += 3000;
 
-    r._id = String(r.az_id || `${r.name}-${st}`);
+    r._id = isAuthenticated ? String(r.az_id || `${r.name}-${st}`) : String(r.teaser_id || `AUC-${st}`);
+    r._displayName = isAuthenticated ? (r.name || "—") : r._id;
+    r._hasEmail = hasEmail;
     r._state = st; r._cat = cat; r._statusLabel = lbl; r._priority = prio;
     r._board = board; r._security = security; r._expDate = expDate; r._days = daysUntil(expDate);
     r._bp = bp > 0 ? bp : null; r._prem = prem; r._isFirm = isFirm; r._isRe = isRe;
@@ -543,7 +598,7 @@
     r._isAg = isAg; r._agZ = agZ; r._agMarket = (r.ag_stress_market || "").trim();
     r._triggers = triggers; r._triggerCount = triggers.length;
     r._hasCoord = Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng)) && Number(r.lat) > 18 && Number(r.lat) < 72 && Number(r.lng) > -180 && Number(r.lng) < -60;
-    r._search = [r.az_id, r.name, r.city, st, r.zip, r.email, r.phone, r.state_license_num, r.atf_ffl_num, r.atf_ffl_type, r.fmcsa_dot_num, r.fmcsa_cargo, r.usda_psd_role, r.ag_stress_market, board, r.license_type, r.hazard_specialty_tag, lbl, ...triggers].filter(Boolean).join(" ").toLowerCase();
+    r._search = [r._id, isAuthenticated ? r.name : "", r.city, st, r.zip, r.email, r.phone, r.state_license_num, r.atf_ffl_num, r.atf_ffl_type, r.fmcsa_dot_num, r.fmcsa_cargo, r.usda_psd_role, r.ag_stress_market, board, r.license_type, r.hazard_specialty_tag, lbl, ...triggers].filter(Boolean).join(" ").toLowerCase();
     return r;
   }
 
@@ -551,9 +606,11 @@
     const loc = [r.city, r._state].filter(Boolean).join(", ") || "their state";
     const bpNote = r._bp ? ` Publishes a ${r._bp.toFixed(1)}% buyer's premium schedule.` : "";
     const floodNote = r.sfha_high_risk ? ` Facility sits inside a FEMA Special Flood Hazard Area (${r.fema_flood_zone || "SFHA"})—verify consigned bailee goods carry flood sublimits.` : "";
-    const fflNote = r.atf_ffl_match ? ` Verified federal ${r.atf_ffl_type || "FFL"} (#${r.atf_ffl_num || "on file"})—standard BOP/Bailee forms exclude or cap consigned firearms; requires dedicated FFL bailee & vault/alarm endorsement.` : "";
+    const fflIdText = r._auth && r.atf_ffl_num ? `#${r.atf_ffl_num}` : "verified on file";
+    const dotIdText = r._auth && r.fmcsa_dot_num ? `#${r.fmcsa_dot_num}` : "verified on file";
+    const fflNote = r.atf_ffl_match ? ` Verified federal ${r.atf_ffl_type || "FFL"} (${fflIdText})—standard BOP/Bailee forms exclude or cap consigned firearms; requires dedicated FFL bailee & vault/alarm endorsement.` : "";
     const reNote = r._isRe ? ` Dual Real Estate & Auction operator—standard auctioneer policies exclude real estate brokerage errors; bundle combined Real Estate + Auctioneer E&O, earnest-money escrow crime, and a 24-hour Clear-to-Close Binder Desk for their winning property bidders.` : "";
-    const dotNote = r._isDot ? ` Active USDOT motor carrier (#${r.fmcsa_dot_num || "on file"}, ${r._pu} power unit${r._pu === 1 ? "" : "s"}, ${r._dr} driver${r._dr === 1 ? "" : "s"}; cargo: ${r.fmcsa_cargo || "Commercial Fleet"})—warehouse bailee forms stop at the loading dock; requires dedicated Motor Truck Cargo / On-Hook Liability and Commercial Auto fleet coverage.` : "";
+    const dotNote = r._isDot ? ` Active USDOT motor carrier (${dotIdText}, ${r._pu} power unit${r._pu === 1 ? "" : "s"}, ${r._dr} driver${r._dr === 1 ? "" : "s"}; cargo: ${r.fmcsa_cargo || "Commercial Fleet"})—warehouse bailee forms stop at the loading dock; requires dedicated Motor Truck Cargo / On-Hook Liability and Commercial Auto fleet coverage.` : "";
     const usdaNote = r._isUsda ? ` Federally bonded USDA Packers & Stockyards entity (${r.usda_psd_role || "Livestock Market Agency"}, ${fmtCompact(r._usdaBond)} federal surety bond)—standard GL excludes animal mortality, disease, and penning injury; requires specialized Livestock Care, Custody & Control (CCC) + Transit Mortality coverage alongside annual P&S bond renewal.` : "";
     const agNote = r._isAg ? ` Regional grain basis stress detected (${r._agMarket || "Local Ag Corridor"}, Z=+${r._agZ.toFixed(2)} vs. 52-week norm)—elevated Q1 farm/equipment dispersal velocity; verify peak-season bailee limits and yard inventory sublimits before consignment volume spikes.` : "";
     if (r._cat === "LAPSED") {
@@ -601,7 +658,7 @@
       if (!r._hasCoord) continue;
       plotted++;
       const m = L.circleMarker([Number(r.lat), Number(r.lng)], { ...pinStyle(r), renderer: canvasRenderer });
-      const title = state.previewLocked ? `Locked House · ${r._id.replace(/\.0$/, "")}` : r.name;
+      const title = !state.isAuthenticated ? `Locked House · ${r._id}` : r._displayName;
       m.bindTooltip(
         `<div style="font-weight:700; color:#D5B893; margin-bottom:3px;">${escHtml(title)}</div>
          <div>${escHtml(r.city || "—")}, ${escHtml(r._state)} · <strong>${escHtml(r._statusLabel)}</strong></div>
@@ -614,33 +671,102 @@
     $("mapPinCount").textContent = `${plotted.toLocaleString()} pins plotted`;
   }
 
-  async function connectAndLoad(url, key) {
-    if (!url || !key) {
-      $("configBox").classList.add("show");
-      $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:40px; color:var(--rose);">Missing Supabase URL/Key—enter credentials above to load auctions.houses.</td></tr>`;
-      return;
+  function updateAuthUi() {
+    const authed = state.isAuthenticated;
+    const chip = $("authStatusChip");
+    if (chip) {
+      chip.textContent = authed ? "Broker Desk Unlocked" : "Masked Teaser";
+      chip.className = `auth-chip ${authed ? "unlocked" : "locked"}`;
     }
-    $("configBox").classList.remove("show");
-    sb = window.supabase.createClient(url, key, { db: { schema: "auctions" } });
+    const authBtn = $("authBtn");
+    if (authBtn) {
+      authBtn.textContent = authed ? "Sign Out" : "Broker Login";
+      authBtn.className = authed ? "btn" : "btn btn-primary";
+    }
+    const reqBtn = $("reqAccessBtn");
+    if (reqBtn) reqBtn.style.display = authed ? "none" : "inline-flex";
+    const searchEl = $("searchInput");
+    if (searchEl) {
+      searchEl.placeholder = authed
+        ? "Search house, city, state, license #, FFL #, USDOT #, board, email..."
+        : "Search city, state, board, specialty, risk triggers...";
+    }
+    $("drCopyBtn").textContent = authed ? "Copy Brief" : "Sign in to Copy";
+    $("drPdfBtn").textContent = authed ? "↓ Placement Brief PDF" : "Sign in for PDF Brief";
+  }
+
+  function openLoginModal() {
+    $("loginErr").textContent = "";
+    $("loginErr").classList.remove("show");
+    $("loginModal").classList.add("open");
+    $("loginModal").setAttribute("aria-hidden", "false");
+    setTimeout(() => $("loginEmail")?.focus(), 40);
+  }
+
+  function closeLoginModal() {
+    $("loginModal").classList.remove("open");
+    $("loginModal").setAttribute("aria-hidden", "true");
+  }
+
+  async function loadDataset() {
+    if (!sb) return;
+    const seq = ++loadSeq;
+    const authed = state.isAuthenticated;
+    const source = authed ? "houses" : "houses_public_teaser";
+    const orderCol = authed ? "az_id" : "teaser_id";
+    updateAuthUi();
 
     const fetched = [];
     let from = 0;
     const chunk = 1000;
     while (true) {
-      $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:42px; color:var(--ink-muted);">Loading auctions.houses… (${fetched.length.toLocaleString()} rows)</td></tr>`;
-      const { data, error } = await sb.from("houses").select("*").range(from, from + chunk - 1);
+      if (seq !== loadSeq) return;
+      $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:42px; color:var(--ink-muted);">Loading U.S. auction house registry… (${fetched.length.toLocaleString()} rows)</td></tr>`;
+      const { data, error } = await sb.from(source).select("*").order(orderCol, { ascending: true }).range(from, from + chunk - 1);
+      if (seq !== loadSeq) return;
       if (error) {
-        $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:42px; color:var(--rose);">Supabase error: ${escHtml(error.message)}</td></tr>`;
+        $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:42px; color:var(--rose);">Unable to load registry: ${escHtml(error.message)}</td></tr>`;
         return;
       }
       if (!data || !data.length) break;
-      for (let i = 0; i < data.length; i++) fetched.push(classifyRow(data[i]));
+      for (let i = 0; i < data.length; i++) fetched.push(classifyRow(data[i], authed));
       if (data.length < chunk) break;
       from += chunk;
     }
+    if (seq !== loadSeq) return;
     state.allRows = fetched;
+    state.selectedId = null;
+    closeDrawer();
     populateStateDropdown();
     applyFilters(true);
+  }
+
+  async function connectAndLoad(url, key) {
+    if (!url || !key) {
+      $("configBox").classList.add("show");
+      $("tableBody").innerHTML = `<tr><td colspan="7" class="mono" style="text-align:center; padding:40px; color:var(--rose);">Registry feed configuration required above.</td></tr>`;
+      return;
+    }
+    $("configBox").classList.remove("show");
+    if (authSub) { authSub.unsubscribe(); authSub = null; }
+    sb = window.supabase.createClient(url, key, { db: { schema: "auctions" } });
+
+    const { data: sessionData } = await sb.auth.getSession();
+    state.isAuthenticated = Boolean(sessionData?.session?.user);
+    state.userEmail = sessionData?.session?.user?.email || "";
+
+    const { data: listener } = sb.auth.onAuthStateChange((_event, nextSession) => {
+      const nextAuthed = Boolean(nextSession?.user);
+      const nextEmail = nextSession?.user?.email || "";
+      if (nextAuthed !== state.isAuthenticated || nextEmail !== state.userEmail) {
+        state.isAuthenticated = nextAuthed;
+        state.userEmail = nextEmail;
+        loadDataset();
+      }
+    });
+    authSub = listener?.subscription || null;
+
+    await loadDataset();
   }
 
   function populateStateDropdown() {
@@ -674,7 +800,7 @@
       if (state.flags.ag && !r._isAg) continue;
       if (state.flags.ffl && !r.atf_ffl_match) continue;
       if (state.flags.flood && !r.sfha_high_risk) continue;
-      if (state.flags.email && !(r.email && r.email.trim())) continue;
+      if (state.flags.email && !r._hasEmail) continue;
       if (state.flags.bp && !r._bp) continue;
 
       if (statFilter === "LIVE_BOARDS" && !LIVE_BOARD_STATES.has(r._state)) continue;
@@ -700,11 +826,21 @@
     if (sortBy === "PRIORITY") {
       out.sort((a, b) => (b._triggerCount !== a._triggerCount && (b._triggerCount >= 2 || a._triggerCount >= 2)) ? b._triggerCount - a._triggerCount : (a._priority !== b._priority) ? a._priority - b._priority : ((a._days ?? 999999) - (b._days ?? 999999)) || ((b._bp || 0) - (a._bp || 0)));
     } else if (sortBy === "XDATE") {
-      out.sort((a, b) => (a._days ?? 999999) - (b._days ?? 999999));
+      out.sort((a, b) => {
+        const aUp = a._days !== null && a._days >= 0, bUp = b._days !== null && b._days >= 0;
+        if (aUp && bUp) return a._days - b._days;
+        if (aUp) return -1;
+        if (bUp) return 1;
+        const aLap = a._days !== null && a._days < 0, bLap = b._days !== null && b._days < 0;
+        if (aLap && bLap) return b._days - a._days;
+        if (aLap) return -1;
+        if (bLap) return 1;
+        return 0;
+      });
     } else if (sortBy === "BP") {
       out.sort((a, b) => (b._bp || 0) - (a._bp || 0));
     } else if (sortBy === "NAME") {
-      out.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+      out.sort((a, b) => String(a._displayName || "").localeCompare(String(b._displayName || "")));
     }
 
     state.filtered = out;
@@ -721,7 +857,7 @@
       if (r._cat === "ACTIVE") { verified++; active++; }
       else if (r._cat === "LAPSED") { verified++; lapsed++; }
       else if (r._cat === "UNMATCHED_LIVE") unmatchedLive++;
-      if (r.email && r.email.trim()) emailCnt++;
+      if (r._hasEmail) emailCnt++;
       if (r._hasCoord) coordCnt++;
       if (r._bp) { bpSum += r._bp; bpCnt++; }
       premSum += r._prem;
@@ -737,7 +873,7 @@
     $("kpiBpSub").textContent = `${bpCnt.toLocaleString()} published fee schedules`;
     $("kpiComm").textContent = fmtCompact(premSum * 0.12);
     $("kpiCommSub").textContent = `12% avg • ${fmtCompact(premSum)} est. prem`;
-    $("exportCsvBtn").textContent = `↓ Export CSV (${rows.length.toLocaleString()})`;
+    $("exportCsvBtn").textContent = state.isAuthenticated ? `↓ Export CSV (${rows.length.toLocaleString()})` : "Sign in to Export";
   }
 
   function statusPillHtml(r) {
@@ -758,7 +894,7 @@
     if (r._isAg) out.push(`<span class="tp tp-red">AG STRESS · Z+${r._agZ.toFixed(1)}</span>`);
     if (r.atf_ffl_match) out.push(`<span class="tp tp-red">ATF FFL · ${escHtml((r.atf_ffl_type || "FFL").slice(0, 14))}</span>`);
     if (r.sfha_high_risk) out.push(`<span class="tp tp-red">SFHA FLOOD${r.fema_flood_zone ? " · " + escHtml(r.fema_flood_zone) : ""}</span>`);
-    if (r.email && r.email.trim()) out.push(`<span class="tp tp-purple">DIRECT EMAIL</span>`);
+    if (r._hasEmail) out.push(`<span class="tp tp-purple">DIRECT EMAIL</span>`);
     if (r._isFirm) out.push(`<span class="tp tp-blue">FIRM LICENSE</span>`);
     if (r.hazard_specialty_tag && !/general estate|real estate|usdot fleet|livestock auction barn/i.test(r.hazard_specialty_tag)) out.push(`<span class="tp tp-amber">${escHtml(r.hazard_specialty_tag.slice(0, 26))}</span>`);
     return out.length ? out.join("") : `<span style="color:var(--ink-dim); font-size:11px;">Standard Bailee</span>`;
@@ -801,7 +937,7 @@
     const start = (state.page - 1) * state.pageSize;
     const end = Math.min(start + state.pageSize, total);
     const slice = state.filtered.slice(start, end);
-    $("acctColHead").textContent = state.previewLocked ? "Account (Locked)" : "Account";
+    $("acctColHead").textContent = state.isAuthenticated ? "Account" : "Account (Locked)";
 
     if (!slice.length) {
       tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:40px; color:var(--ink-muted);">No auction houses match your current filters.</td></tr>`;
@@ -813,14 +949,14 @@
     tbody.innerHTML = slice.map(r => {
       const sel = state.selectedId === r._id;
       const d = r._days;
-      let xdCls = "xd-future", xdTag = d !== null ? `${d}d` : "";
-      if (r._cat === "LAPSED" || (d !== null && d < 0)) { xdCls = "xd-urgent"; xdTag = d !== null ? `${d}d` : "LAPSED"; }
+      let xdCls = "xd-future", xdTag = formatDaysTag(d, r._cat, false);
+      if (r._cat === "LAPSED" || (d !== null && d < 0)) { xdCls = "xd-urgent"; }
       else if (d !== null && d < 90) xdCls = "xd-urgent";
       else if (d !== null && d <= 120) xdCls = "xd-prime";
 
-      const acctHtml = state.previewLocked
-        ? `<span class="acct-locked">🔒 AUC-${escHtml(r._id.replace(/\.0$/, ""))}</span>`
-        : `<div class="acct-name">${escHtml(r.name || "—")}</div>`;
+      const acctHtml = !state.isAuthenticated
+        ? `<span class="acct-locked">LOCKED · ${escHtml(r._id)}</span>`
+        : `<div class="acct-name">${escHtml(r._displayName)}</div>`;
       const licHtml = r.state_license_num
         ? `<div class="mono" style="font-size:12px; color:#fff; font-weight:600;">${escHtml(r._board)} · #${escHtml(r.state_license_num)}</div><div style="font-size:11px; color:var(--ink-muted); margin-top:2px;">${escHtml(r.license_type || "Licensed")}</div>`
         : `<div class="mono" style="font-size:11.5px; color:var(--ink-muted);">${escHtml(r._board)}</div>`;
@@ -850,12 +986,12 @@
     state.selectedId = id;
     renderTable();
 
-    const locked = state.previewLocked;
+    const locked = !state.isAuthenticated;
     const addr = [r.address, r.city, r._state, r.zip].filter(Boolean).join(", ") || "—";
     const web = normUrl(r.website);
     const telHref = r.phone ? r.phone.replace(/\D/g, "") : "";
     const dotSummary = r._isDot
-      ? `USDOT #${escHtml(r.fmcsa_dot_num || "—")} · ${r._pu} PU / ${r._dr} Drv${r.fmcsa_cargo ? ` (${escHtml(r.fmcsa_cargo)})` : ""}`
+      ? `${locked ? "Verified USDOT Carrier" : `USDOT #${escHtml(r.fmcsa_dot_num || "—")}`} · ${r._pu} PU / ${r._dr} Drv${r.fmcsa_cargo ? ` (${escHtml(r.fmcsa_cargo)})` : ""}`
       : "Unflagged";
     const usdaSummary = r._isUsda
       ? `${fmtCompact(r._usdaBond)} Federal Bond · ${escHtml(r.usda_psd_role || "Livestock Market Agency")}`
@@ -865,8 +1001,10 @@
       : "Normal Baseline";
 
     $("drEyebrow").textContent = `${r._board} · ${r._statusLabel.toUpperCase()}${r._triggerCount >= 2 ? ` · ${r._triggerCount} RISK TRIGGERS` : ""}`;
-    $("drTitle").textContent = locked ? `Locked House · AUC-${r._id.replace(/\.0$/, "")}` : (r.name || "—");
+    $("drTitle").textContent = locked ? `Locked House · ${r._id}` : r._displayName;
     $("drSub").textContent = `${r.city || "—"}, ${r._state} ${r.zip || ""} · Est. Premium ${fmtCompact(r._prem)}/yr`;
+
+    const expVerbose = formatDaysTag(r._days, r._cat, true);
 
     $("drawerBody").innerHTML = `
       <div class="dr-box">
@@ -876,7 +1014,7 @@
           <div><div class="dr-k">Status</div><div class="dr-v">${statusPillHtml(r)}</div></div>
           <div><div class="dr-k">License Number</div><div class="dr-v mono">${escHtml(r.state_license_num || "—")}</div></div>
           <div><div class="dr-k">License Class</div><div class="dr-v">${escHtml(r.license_type || "—")}</div></div>
-          <div><div class="dr-k">Expiration X-Date</div><div class="dr-v mono" style="color:${r._cat === "LAPSED" ? "var(--rose)" : "var(--tan)"};">${escHtml(r._expDate || r.renewal_window || "—")}${r._days !== null ? ` (${r._days}d)` : ""}</div></div>
+          <div><div class="dr-k">Expiration X-Date</div><div class="dr-v mono" style="color:${r._cat === "LAPSED" ? "var(--rose)" : "var(--tan)"};">${escHtml(r._expDate || r.renewal_window || "—")}${expVerbose ? ` · ${escHtml(expVerbose)}` : ""}</div></div>
           <div><div class="dr-k">Statutory Security</div><div class="dr-v">${escHtml(r._security)}</div></div>
         </div>
       </div>
@@ -891,7 +1029,7 @@
           <div style="grid-column:1 / -1;"><div class="dr-k">USDA Packers &amp; Stockyards</div><div class="dr-v" style="color:${r._isUsda ? "#E5C9A3" : "var(--ink)"};">${usdaSummary}</div></div>
           <div style="grid-column:1 / -1;"><div class="dr-k">Ag-Stress Macro Signal (52-Wk Basis Z)</div><div class="dr-v mono" style="color:${r._isAg ? "var(--rose)" : "var(--ink)"}; font-size:11.5px;">${agSummary}</div></div>
           <div><div class="dr-k">FEMA Flood Zone</div><div class="dr-v" style="color:${r.sfha_high_risk ? "var(--rose)" : "var(--ink)"};">${escHtml(r.fema_flood_zone || "Unflagged")}${r.sfha_high_risk ? " (SFHA High Risk)" : ""}</div></div>
-          <div><div class="dr-k">ATF Federal Firearms</div><div class="dr-v mono" style="color:${r.atf_ffl_match ? "var(--rose)" : "var(--ink)"};">${r.atf_ffl_match ? `${escHtml(r.atf_ffl_type || "FFL")} (#${escHtml(r.atf_ffl_num || "—")})` : "Unflagged"}</div></div>
+          <div><div class="dr-k">ATF Federal Firearms</div><div class="dr-v mono" style="color:${r.atf_ffl_match ? "var(--rose)" : "var(--ink)"};">${r.atf_ffl_match ? `${escHtml(r.atf_ffl_type || "FFL")}${locked ? " (Verified)" : ` (#${escHtml(r.atf_ffl_num || "—")})`}` : "Unflagged"}</div></div>
           <div><div class="dr-k">Active Risk Flags</div><div class="dr-v" style="color:${r._triggerCount >= 2 ? "var(--tan)" : "var(--ink)"};">${r._triggers.length ? escHtml(r._triggers.join(" + ")) : "Standard Bailee"}</div></div>
           <div><div class="dr-k">Est. Annual Comm (12%)</div><div class="dr-v mono" style="color:var(--tan);">${fmtCompact(r._prem * 0.12)}</div></div>
         </div>
@@ -905,7 +1043,10 @@
       <div class="dr-box">
         <div class="dr-box-h">Direct Contact &amp; Coordinates</div>
         ${locked
-          ? `<div style="font-size:12px; color:var(--ink-muted);">🔒 Contact details locked in Public Preview. Toggle <strong>Preview Locked</strong> off to inspect.</div>`
+          ? `<div style="font-size:12px; color:var(--ink-muted); line-height:1.55;">
+               Direct legal entity name, email, phone, website, street address, and full license/FFL/USDOT numbers are server-gated to active broker accounts.
+               <div style="margin-top:10px;"><button type="button" class="btn btn-primary" id="drUnlockBtn" style="width:100%;">Sign In to Unlock Account Brief</button></div>
+             </div>`
           : `<div class="dr-kv">
               <div><div class="dr-k">Direct Email</div><div class="dr-v mono" style="font-size:11.5px;">${r.email ? `<a href="mailto:${escHtml(r.email)}">${escHtml(r.email)}</a>` : "—"}</div></div>
               <div><div class="dr-k">Phone</div><div class="dr-v mono">${r.phone ? `<a href="tel:${escHtml(telHref)}">${escHtml(r.phone)}</a>` : "—"}</div></div>
@@ -913,6 +1054,9 @@
               <div style="grid-column:1 / -1;"><div class="dr-k">Street Address</div><div class="dr-v">${escHtml(addr)}</div></div>
             </div>`}
       </div>`;
+
+    const unlockBtn = $("drUnlockBtn");
+    if (unlockBtn) unlockBtn.onclick = openLoginModal;
 
     $("drZoomBtn").disabled = !r._hasCoord;
     $("drawerBackdrop").classList.add("open");
@@ -949,7 +1093,7 @@
           kv("Regulatory Board", r._board),
           kv("Statutory Status", r._statusLabel, r._cat === "LAPSED" ? "#8B3A3A" : "#1E6F50"),
           kv("License # / Class", `${r.state_license_num || "—"} (${r.license_type || "—"})`),
-          kv("Expiration X-Date", r._expDate ? `${r._expDate} (${r._days}d)` : (r.renewal_window || "—"), r._cat === "LAPSED" ? "#8B3A3A" : "#141D2E"),
+          kv("Expiration X-Date", r._expDate ? `${r._expDate}${formatDaysTag(r._days, r._cat, true) ? ` (${formatDaysTag(r._days, r._cat, true)})` : ""}` : (r.renewal_window || "—"), r._cat === "LAPSED" ? "#8B3A3A" : "#141D2E"),
           kv("Statutory Security", r._security),
           kv("Buyer's Premium", r._bp ? `${r._bp.toFixed(1)}%` : "Unpublished"),
           kv("Real Estate Brokerage", r._isRe ? "Dual Real Estate + Auction Operator" : "Chattel / Personal Property", r._isRe ? "#1E40AF" : "#141D2E"),
@@ -1021,15 +1165,44 @@
     if (state.mapOpen && map) setTimeout(() => { map.invalidateSize(); renderMapPins(); }, 60);
   });
 
-  $("lockToggleBtn").addEventListener("click", () => {
-    state.previewLocked = !state.previewLocked;
-    $("lockToggleBtn").textContent = state.previewLocked ? "Return to Full View" : "Preview Locked";
-    $("lockToggleBtn").classList.toggle("btn-tan-outline", state.previewLocked);
-    renderTable(); renderMapPins();
-    if ($("briefDrawer").classList.contains("open") && state.selectedId) openDrawer(state.selectedId);
+  $("authBtn").addEventListener("click", async () => {
+    if (!sb) return;
+    if (state.isAuthenticated) {
+      await sb.auth.signOut();
+    } else {
+      openLoginModal();
+    }
   });
 
-  $("exportCsvBtn").addEventListener("click", exportCsv);
+  $("loginCloseBtn").addEventListener("click", closeLoginModal);
+  $("loginModal").addEventListener("click", e => { if (e.target === $("loginModal")) closeLoginModal(); });
+  $("loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!sb) return;
+    const btn = $("loginSubmitBtn");
+    const errEl = $("loginErr");
+    errEl.classList.remove("show");
+    btn.disabled = true;
+    btn.textContent = "Authenticating…";
+    const { error } = await sb.auth.signInWithPassword({
+      email: $("loginEmail").value.trim(),
+      password: $("loginPass").value
+    });
+    btn.disabled = false;
+    btn.textContent = "Unlock Full Desk";
+    if (error) {
+      errEl.textContent = error.message || "Invalid broker credentials.";
+      errEl.classList.add("show");
+      return;
+    }
+    $("loginPass").value = "";
+    closeLoginModal();
+  });
+
+  $("exportCsvBtn").addEventListener("click", () => {
+    if (!state.isAuthenticated) { openLoginModal(); return; }
+    exportCsv();
+  });
 
   $("tableBody").addEventListener("click", e => {
     const tr = e.target.closest("tr.data-row");
@@ -1038,7 +1211,12 @@
 
   $("drawerCloseBtn").addEventListener("click", closeDrawer);
   $("drawerBackdrop").addEventListener("click", closeDrawer);
-  document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      closeLoginModal();
+      closeDrawer();
+    }
+  });
 
   $("drZoomBtn").addEventListener("click", () => {
     const r = state.allRows.find(x => x._id === state.selectedId);
@@ -1050,6 +1228,7 @@
   });
 
   $("drCopyBtn").addEventListener("click", () => {
+    if (!state.isAuthenticated) { openLoginModal(); return; }
     const r = state.allRows.find(x => x._id === state.selectedId);
     if (!r) return;
     const text = [
@@ -1067,6 +1246,7 @@
   });
 
   $("drPdfBtn").addEventListener("click", () => {
+    if (!state.isAuthenticated) { openLoginModal(); return; }
     const r = state.allRows.find(x => x._id === state.selectedId);
     if (r) downloadBriefPdf(r);
   });
