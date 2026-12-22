@@ -419,13 +419,13 @@
       <span class="modal-eyebrow">Broker Desk Access</span>
       <button type="button" class="drawer-close" id="loginCloseBtn" aria-label="Close Login">✕</button>
     </div>
-    <h2 class="modal-title" id="loginModalTitle">Sign in to Unlock Auction Index</h2>
-    <p class="modal-desc">Unmasks legal auction house names, direct emails &amp; phones, full license/FFL/USDOT numbers, CSV export, and PDF Placement Briefs.</p>
+    <h2 class="modal-title" id="loginModalTitle">Passwordless Broker Login</h2>
+    <p class="modal-desc">Enter your authorized broker email and click the 1-click Magic Link sent to your inbox to unmask legal auction house names, direct contacts, licenses, CSV export, and PDF Placement Briefs.</p>
+    <div id="loginMsg" style="display:none; margin-bottom:10px; padding:8px 10px; border-radius:6px; background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); color:#6EE7B7; font-size:12px;"></div>
     <div class="modal-err" id="loginErr"></div>
     <form class="modal-form" id="loginForm">
-      <input type="email" id="loginEmail" placeholder="Broker email" autocomplete="email" required />
-      <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password" required />
-      <button type="submit" class="btn btn-primary" id="loginSubmitBtn" style="width:100%; padding:10px;">Unlock Full Desk</button>
+      <input type="email" id="loginEmail" placeholder="Authorized broker email" autocomplete="email" required />
+      <button type="submit" class="btn btn-primary" id="loginSubmitBtn" style="width:100%; padding:10px;">Send Magic Login Link</button>
     </form>
   </div>
 </div>
@@ -695,9 +695,17 @@
     $("drPdfBtn").textContent = authed ? "↓ Placement Brief PDF" : "Sign in for PDF Brief";
   }
 
-  function openLoginModal() {
+  function resetLoginUi() {
     $("loginErr").textContent = "";
     $("loginErr").classList.remove("show");
+    $("loginMsg").style.display = "none";
+    $("loginMsg").textContent = "";
+    $("loginSubmitBtn").textContent = "Send Magic Login Link";
+    $("loginSubmitBtn").disabled = false;
+  }
+
+  function openLoginModal() {
+    resetLoginUi();
     $("loginModal").classList.add("open");
     $("loginModal").setAttribute("aria-hidden", "false");
     setTimeout(() => $("loginEmail")?.focus(), 40);
@@ -706,6 +714,7 @@
   function closeLoginModal() {
     $("loginModal").classList.remove("open");
     $("loginModal").setAttribute("aria-hidden", "true");
+    resetLoginUi();
   }
 
   async function loadDataset() {
@@ -752,12 +761,12 @@
     sb = window.supabase.createClient(url, key, { db: { schema: "auctions" } });
 
     const { data: sessionData } = await sb.auth.getSession();
-    state.isAuthenticated = Boolean(sessionData?.session?.user);
-    state.userEmail = sessionData?.session?.user?.email || "";
+    state.isAuthenticated = Boolean(sessionData?.session?.user?.app_metadata?.searsmont_broker === true);
+    state.userEmail = state.isAuthenticated ? (sessionData?.session?.user?.email || "") : "";
 
     const { data: listener } = sb.auth.onAuthStateChange((_event, nextSession) => {
-      const nextAuthed = Boolean(nextSession?.user);
-      const nextEmail = nextSession?.user?.email || "";
+      const nextAuthed = Boolean(nextSession?.user?.app_metadata?.searsmont_broker === true);
+      const nextEmail = nextAuthed ? (nextSession?.user?.email || "") : "";
       if (nextAuthed !== state.isAuthenticated || nextEmail !== state.userEmail) {
         state.isAuthenticated = nextAuthed;
         state.userEmail = nextEmail;
@@ -1181,22 +1190,26 @@
     if (!sb) return;
     const btn = $("loginSubmitBtn");
     const errEl = $("loginErr");
+    const msgEl = $("loginMsg");
+    const emailVal = $("loginEmail").value.trim();
     errEl.classList.remove("show");
+    msgEl.style.display = "none";
     btn.disabled = true;
-    btn.textContent = "Authenticating…";
-    const { error } = await sb.auth.signInWithPassword({
-      email: $("loginEmail").value.trim(),
-      password: $("loginPass").value
+    btn.textContent = "Sending link…";
+
+    const { error } = await sb.auth.signInWithOtp({
+      email: emailVal,
+      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin }
     });
     btn.disabled = false;
-    btn.textContent = "Unlock Full Desk";
+    btn.textContent = "Send Magic Login Link";
     if (error) {
-      errEl.textContent = error.message || "Invalid broker credentials.";
+      errEl.textContent = error.message || "Unable to send login link.";
       errEl.classList.add("show");
       return;
     }
-    $("loginPass").value = "";
-    closeLoginModal();
+    msgEl.textContent = "Magic link sent — check your inbox and click the link to unlock this terminal.";
+    msgEl.style.display = "block";
   });
 
   $("exportCsvBtn").addEventListener("click", () => {
